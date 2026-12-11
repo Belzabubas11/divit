@@ -47,6 +47,16 @@ def from_statements(inc, bs, cf, verbose=True):
             missing.append(item)
         rows[item] = row
     out = pd.DataFrame(rows).T
+    # accounting identities for rows Yahoo sometimes leaves out (seen from cloud servers):
+    # liabilities (excl. minority interest) = total assets - total equity incl. minority interest
+    if out.loc["Total Liabilities"].isna().any():
+        teq = next((bs.loc[n, years].astype(float) for n in ["Total Equity Gross Minority Interest"] if n in bs.index), None)
+        if teq is None:
+            mi = bs.loc["Minority Interest", years].astype(float).fillna(0) if "Minority Interest" in bs.index else 0
+            teq = out.loc["Equity"] + mi
+        out.loc["Total Liabilities"] = out.loc["Total Liabilities"].combine_first(out.loc["Total Assets"] - teq)
+        if "Total Liabilities" in missing and out.loc["Total Liabilities"].notna().any():
+            missing.remove("Total Liabilities")
     # Yahoo's "Total Liabilities Net Minority Interest" excludes non-controlling interest, so
     # assets != liabilities + shareholders' equity. Treat NCI as a non-shareholder claim.
     if "Minority Interest" in bs.index:
