@@ -1,0 +1,273 @@
+"""Web server for the three finance tools + library.
+Run:  .venv\\Scripts\\python server.py      then open http://localhost:8520
+"""
+import io
+import os
+import sys
+import threading
+import time
+
+import numpy as np
+import pandas as pd
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+for d in ("01_research_terminal", "02_statement_engine", "03_fpa_engine"):
+    sys.path.insert(0, os.path.join(ROOT, d))
+sys.path.insert(0, ROOT)
+
+import terminal as T                       # noqa: E402
+from excel_report import valuation_workbook  # noqa: E402
+import engine as E                         # noqa: E402
+import yf_loader                           # noqa: E402
+import fpa as F                            # noqa: E402
+from excel_model import build_workbook     # noqa: E402
+
+app = FastAPI(title="Finance Projects")
+
+
+@app.middleware("http")
+async def no_cache(request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("Cache-Control", "no-cache")   # always serve the latest page files
+    return resp
+LOCK = threading.Lock()                    # terminal.py keeps assumptions as module globals
+CACHE: dict = {}
+TTL = 3600
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def cached(key, fn):
+    hit = CACHE.get(key)
+    if hit and time.time() - hit[0] < TTL:
+        return hit[1]
+    val = fn()
+    CACHE[key] = (time.time(), val)
+    return val
+
+
+def num(x):
+    if x is None:
+        return None
+    x = float(x)
+    return None if not np.isfinite(x) else x
+
+
+def frame(df, fmt=None):
+    df = df.replace([np.inf, -np.inf], np.nan)
+    return {"index": [str(i) for i in df.index], "columns": [str(c) for c in df.columns],
+            "data": [[num(v) for v in row] for row in df.values]}
+
+
+# =========================================================== Equity Research Terminal
+def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta):
+    if offline:
+        c, pe = T.synthetic_company(), T.synthetic_peers()
+    else:
+        c = cached(("co", ticker), lambda: T.fetch_live(ticker))
+        pe = cached(("peers", peers), lambda: T.live_peers(list(peers)))
+    c = dict(c)
+    if fcf_basis == "avg3" and len(c.get("fcf_hist", [])) >= 3:
+        c["fcf0"] = float(np.mean(c["fcf_hist"][:3]))
+    if beta and beta > 0:
+        c["beta"] = beta
+    warns = T.check_inputs(c)
+    path = [max(g0 - fade * i, 0.0) for i in range(5)]
+    with LOCK:
+        T.RF, T.ERP, T.G_TERM = rf, erp, g
+        a = T.analyse(c, pe, growth_path=path)
+        tear = T.tear_sheet(c, a, path=False)   # no disk write: hosts are read-only
+        assumptions = {k: {"value": v, "source": s} for k, (v, s) in T.assumptions().items()}
+    return c, pe, a, warns, tear, assumptions, path
+
+
+@app.get("/api/equity")
+def equity(ticker: str = "GOOGL", peers: str = "MSFT,META,AMZN", offline: bool = False, rf: float = 0.043,
+           erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
+           beta: float = 0.0):
+    tk = ticker.strip().upper()
+    pl = tuple(p.strip().upper() for p in peers.split(",") if p.strip())
+    if not offline and len(pl) < 2:
+        raise HTTPException(400, "Give at least two peers, e.g. PEP, KDP, MNST")
+    try:
+        c, pe, a, warns, tear, assumptions, path = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta)
+    except Exception as e:
+        raise HTTPException(422, f"Could not value {tk}: {e}")
+    o = c["ohlc"].dropna()
+    candles = [{"time": int(pd.Timestamp(i).timestamp()), "open": round(r.Open, 4), "high": round(r.High, 4),
+                "low": round(r.Low, 4), "close": round(r.Close, 4),
+                "volume": float(r.Volume) if "Volume" in o.columns and np.isfinite(r.Volume) else 0}
+               for i, r in o.iterrows()]
+    d = a["dcf"]
+    return {
+        "name": c["name"], "ticker": c["ticker"], "synthetic": c.get("synthetic", False), "source": c["source"],
+        "price": c["price"], "beta": c["beta"], "currency": c.get("currency", ""), "warnings": warns,
+        "candles": candles, "news": c["news"],
+        "inputs": {k: num(c[k]) for k in ("shares", "debt", "cash", "revenue", "ebitda", "net_income", "equity", "fcf0")},
+        "wacc": a["wacc"], "ke": a["ke"], "growth_path": path, "assumptions": assumptions,
+        "dcf": {"value_per_share": d["value_per_share"], "enterprise_value": d["enterprise_value"],
+                "equity_value": d["equity_value"], "pv_fcf": float(d["pv_fcf"].sum()), "pv_terminal": d["pv_terminal"],
+                "tv_share": d["tv_share_of_ev"], "fcf": [float(x) for x in d["fcf"]],
+                "pv_fcf_years": [float(x) for x in d["pv_fcf"]]},
+        "upside": d["value_per_share"] / c["price"] - 1,
+        "sens": frame(a["sens"]), "scenarios": a["scenarios"], "implied_growth": num(a["implied_growth"]),
+        "comps": frame(a["comps"]), "implied": {k: num(v) for k, v in a["implied"].items()},
+        "ratios": {k: num(v) for k, v in a["ratios"].items()}, "tear_sheet": tear,
+    }
+
+
+@app.get("/api/equity/excel")
+def equity_excel(ticker: str = "GOOGL", peers: str = "MSFT,META,AMZN", offline: bool = False, rf: float = 0.043,
+                 erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
+                 beta: float = 0.0):
+    tk = ticker.strip().upper()
+    pl = tuple(p.strip().upper() for p in peers.split(",") if p.strip())
+    c, pe, a, *_ = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta)
+    buf = io.BytesIO()
+    with LOCK:
+        T.RF, T.ERP, T.G_TERM = rf, erp, g
+        valuation_workbook(c, pe, a, buf)
+    return Response(buf.getvalue(), media_type=XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{c["ticker"]}_valuation.xlsx"'})
+
+
+# =========================================================== Statement Analysis Engine
+def _statements(source, ticker, file_bytes, filename):
+    if source == "ticker":
+        t = ticker.strip().upper()
+        return cached(("st", t), lambda: yf_loader.from_yfinance(t, verbose=False)), t, False
+    if source == "upload":
+        if not file_bytes:
+            raise ValueError("No file uploaded")
+        bio = io.BytesIO(file_bytes)
+        raw = pd.read_excel(bio, index_col=0) if filename.lower().endswith(("xlsx", "xls")) else pd.read_csv(bio, index_col=0)
+        return raw, os.path.splitext(filename)[0], False
+    troubled = source == "troubled"
+    return E.sample_statements(troubled), ("Troubled" if troubled else "Healthy") + " sample (synthetic)", True
+
+
+@app.post("/api/statements")
+async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), file: UploadFile | None = File(None)):
+    try:
+        fb = await file.read() if file else None
+        df, name, synthetic = _statements(source, ticker, fb, file.filename if file else "")
+        res = E.analyse(df, name=name)
+    except Exception as e:
+        raise HTTPException(422, f"Engine stopped: {e}")
+    s = res["statements"]
+    return {"name": name, "synthetic": synthetic, "years": list(s.columns),
+            "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
+            "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
+            "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
+            "piotroski": {k: int(v) for k, v in res["piotroski"].items()},
+            "flags": res["flags"], "narrative": res["narrative"], "rules": E.RULES,
+            "balance": E.check_balance(s), "required": E.REQUIRED}
+
+
+@app.post("/api/statements/excel")
+async def statements_excel(source: str = Form("ticker"), ticker: str = Form("GOOGL"), file: UploadFile | None = File(None)):
+    fb = await file.read() if file else None
+    df, name, _ = _statements(source, ticker, fb, file.filename if file else "")
+    res = E.analyse(df, name=name)
+    buf = io.BytesIO()
+    E.write_report(res, buf, name)
+    return Response(buf.getvalue(), media_type=XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{name.split()[0]}_report.xlsx"'})
+
+
+@app.get("/api/statements/template")
+def statements_template():
+    csv = E.sample_statements().round(1).to_csv(index_label="Line item")
+    return Response(csv, media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="statements_template.csv"'})
+
+
+# =========================================================== FP&A Forecasting Engine
+class FpaIn(BaseModel):
+    live: dict | None = None
+    case: str = "Base"
+    threshold: float = 0.05
+    closed: int = 3
+
+
+def _fpa_runs(live):
+    scen = dict(F.SCENARIOS)
+    scen["Live"] = {k: float((live or {}).get(k, F.SCENARIOS["Base"][k])) for k in F.SCENARIOS["Base"]}
+    return scen, F.run_scenarios(scen)
+
+
+@app.post("/api/fpa")
+def fpa(body: FpaIn):
+    scen, runs = _fpa_runs(body.live)
+    if body.case not in runs:
+        raise HTTPException(400, "case must be Worst, Base, Best or Live")
+    summ = F.scenario_summary(runs)
+    act = runs[body.case]
+    budget = runs["Base"]
+    actual = F.fake_actuals(budget)
+    v = F.variance(budget, actual)
+    fl = F.flag_variances(v, body.threshold)
+    fy = v.groupby("Line")[["Budget", "Actual"]].sum()
+    torn = F.tornado(base=scen[body.case])
+    mc = F.monte_carlo(base=scen[body.case], n=1500)
+    hist, edges = np.histogram(mc, bins=40)
+    roll = F.rolling_forecast(budget, actual, body.closed)
+    months = [str(m) for m in F.MONTHS]
+    vr = v.reset_index(names="Month")
+    vr["Month"] = vr["Month"].astype(str)
+    flr = fl.reset_index(names="Month")
+    flr["Month"] = flr["Month"].astype(str)
+    return {
+        "drivers": {k: {"label": F.DRIVER_LABELS[k], **{s: scen[s][k] for s in scen}} for k in F.DRIVER_LABELS},
+        "months": months, "case": body.case,
+        "revenue": {k: [float(x) for x in f.Revenue] for k, f in runs.items()},
+        "ebit": {k: [float(x) for x in f.EBIT] for k, f in runs.items()},
+        "summary": frame(summ), "pl": frame(act.T),
+        "break_even": F.break_even(act),
+        "tornado": {"drivers": [F.DRIVER_LABELS[k] for k in torn.index], "down": [float(x) for x in torn["-10%"]],
+                    "up": [float(x) for x in torn["+10%"]]},
+        "variance": {"rows": [{k: (num(x) if isinstance(x, (float, np.floating)) else (bool(x) if isinstance(x, (bool, np.bool_)) else x))
+                               for k, x in r.items()} for r in flr.to_dict("records")],
+                     "total_lines": len(v), "flagged": len(fl),
+                     "fy": {ln: {"budget": float(fy.loc[ln, "Budget"]), "actual": float(fy.loc[ln, "Actual"])} for ln in fy.index},
+                     "budget_ebit": [float(x) for x in budget.EBIT], "actual_ebit": [float(x) for x in actual.EBIT],
+                     "commentary": F.commentary(v), "simulated": True},
+        "rolling": {"closed": body.closed, "ebit": float(roll.EBIT.sum()), "budget_ebit": float(budget.EBIT.sum())},
+        "monte_carlo": {"bins": [float((edges[i] + edges[i + 1]) / 2) for i in range(len(hist))],
+                        "counts": [int(x) for x in hist], "p10": float(mc.quantile(.1)), "p50": float(mc.quantile(.5)),
+                        "p90": float(mc.quantile(.9)), "p_loss": float((mc < 0).mean())},
+    }
+
+
+@app.post("/api/fpa/excel")
+def fpa_excel(body: FpaIn):
+    _, runs = _fpa_runs(body.live)
+    r3 = {k: runs[k] for k in ("Worst", "Base", "Best")}
+    buf = io.BytesIO()
+    build_workbook(r3, F.scenario_summary(r3), F.tornado(), buf, runs["Base"], F.fake_actuals(runs["Base"]))
+    return Response(buf.getvalue(), media_type=XLSX, headers={"Content-Disposition": 'attachment; filename="FPA_Model.xlsx"'})
+
+
+# =========================================================== static site
+WEB = os.path.join(ROOT, "web")
+
+
+@app.get("/")
+def index():
+    return FileResponse(os.path.join(WEB, "index.html"), headers={"Cache-Control": "no-cache"})
+
+
+app.mount("/", StaticFiles(directory=WEB), name="web")
+
+
+@app.exception_handler(HTTPException)
+async def http_err(_, exc):
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", 8520)))

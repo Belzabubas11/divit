@@ -1,0 +1,18 @@
+# Deployment config for Vercel. The website is the FastAPI app in server.py.
+[project]
+name = "divit"
+version = "1.0.0"
+description = "Divit: equity research, statement analysis and FP&A forecasting tools + a finance library"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.167.0",
+    "uvicorn==0.56.0",
+    "python-multipart==0.0.34",
+    "pandas==3.1.2",
+    "numpy==2.5.5",
+    "openpyxl==3.1.5",
+    "yfinance==1.8.0",
+]
+
+[tool.vercel]
+entrypoint = "server:app"   # root app.py is the local Streamlit hub, not the website

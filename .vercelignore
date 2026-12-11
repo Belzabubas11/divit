@@ -1,0 +1,17 @@
+# not uploaded to Vercel (kept in the repo for local use)
+.venv/
+.cache/
+.pytest_cache/
+.claude/
+__pycache__/
+**/outputs/
+tests/
+tools/
+prompts/
+.streamlit/
+app.py
+ui.py
+01_research_terminal/app.py
+02_statement_engine/app.py
+03_fpa_engine/app.py
+requirements-dev.txt

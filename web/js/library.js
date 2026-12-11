@@ -1,0 +1,88 @@
+/* The Library: 56 concepts from the original Finance KB (22 Mar 2026) + 23 added for these projects.
+   Opens as a page (#/library) and as a side drawer from any [data-lib] link. */
+(function () {
+  let DATA = [], BY = {};
+  const GROUPS = [
+    ["equity", "Used in the Equity Research Terminal", "Valuation: discounting, DCF, cost of capital, multiples."],
+    ["statements", "Used in the Statement Analysis Engine", "Reading the three statements, ratios, scores and warning rules."],
+    ["fpa", "Used in the FP&A Forecasting Engine", "Planning, drivers, scenarios, variance and unit economics."],
+    ["beyond", "Beyond the three projects", "The rest of the Finance KB: corporate decisions, bonds, portfolios, options."],
+  ];
+  const LABEL = { equity: "Equity", statements: "Statements", fpa: "FP&A", beyond: "Library" };
+
+  const Lib = {
+    async load() {
+      try { const r = await fetch("/data/library.json"); const j = await r.json(); DATA = j.entries; DATA.forEach(e => (BY[e.id] = e)); }
+      catch (e) { console.error("library", e); }
+    },
+    get: id => BY[id],
+
+    open(id) {
+      const e = BY[id] || DATA.find(x => x.id.startsWith(id));
+      if (!e) return;
+      const d = UI.$("#drawer"), bg = UI.$("#drawerBg");
+      const related = DATA.filter(x => x !== e && x.project === e.project).slice(0, 6);
+      d.innerHTML = `
+        <button class="btn ghost x" id="dx">✕ Close</button>
+        <div class="kicker" style="color:var(--vanilla)">${e.num ? "Finance KB · card " + String(e.num).padStart(2, "0") : "Added for these projects"}</div>
+        <h2>${e.title}</h2><div class="subt">${e.subtitle}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
+          <span class="pill ${e.project}">${e.project === "beyond" ? "Wider library" : "Used in " + LABEL[e.project]}</span>
+          ${e.pillar ? `<span class="pill new">${e.pillar.replace(/^Pillar [IVX]+ [—-] /, "")}</span>` : ""}
+          ${e.layer ? `<span class="pill new">${e.layer.replace(/^Layer \d+ [—-] /, "")}</span>` : ""}
+        </div>
+        <div class="kb">${e.html}</div>
+        ${e.tags && e.tags.length ? `<div style="margin-top:18px;display:flex;gap:6px;flex-wrap:wrap">${e.tags.map(t => `<span class="chip">${t}</span>`).join("")}</div>` : ""}
+        ${related.length ? `<h4 class="kicker" style="margin-top:30px;color:var(--dim)">Related</h4><div class="libgrid" style="margin-top:10px">${related.map(card).join("")}</div>` : ""}`;
+      d.scrollTop = 0;
+      // the KB calculators fill their result boxes when first called
+      (e.html.match(/on(?:input|change|click)="(\w+)\(/g) || []).map(s => s.match(/"(\w+)\(/)[1])
+        .filter((f, i, a) => a.indexOf(f) === i).forEach(f => { try { window[f] && window[f](); } catch (err) { /* needs user input first */ } });
+      bg.classList.add("on"); d.classList.add("on");
+      const close = () => { d.classList.remove("on"); bg.classList.remove("on"); };
+      UI.$("#dx").onclick = close; bg.onclick = close;
+      document.onkeydown = ev => { if (ev.key === "Escape") close(); };
+    },
+
+    render(root) {
+      const count = k => DATA.filter(e => e.project === k).length;
+      root.innerHTML = `
+        <div class="panel glow fade-in" style="margin-top:30px;display:flex;gap:22px;align-items:center;flex-wrap:wrap">
+          <div style="flex:1;min-width:280px"><div class="kicker">How to use it</div>
+            <p style="color:var(--muted);line-height:1.6;margin:6px 0 0">Each card is one idea: what it means, the formula, a worked example and, where useful, a calculator you can play with.
+            Underlined words inside the three tools open the same cards. Source: your Finance KB (earliest version, 22 Mar 2026), plus ${DATA.filter(e => e.source === "new").length} new cards for ideas the tools use that the KB did not cover.</p></div>
+          <input class="input" id="lq" placeholder="Search: WACC, beta, churn, duration…" style="width:320px">
+        </div>
+        <div class="lib">
+          <aside id="lnav">${GROUPS.map(([k, t]) => `<h4>${t.replace("Used in the ", "")} · ${count(k)}</h4>` +
+            DATA.filter(e => e.project === k).map(e => `<a data-lib="${e.id}">${e.title}</a>`).join("")).join("")}</aside>
+          <div id="lbody"></div>
+        </div>${UI.disclaimer}`;
+      const body = UI.$("#lbody", root);
+      const draw = q => {
+        q = (q || "").toLowerCase().trim();
+        const hit = e => !q || (e.title + " " + e.subtitle + " " + (e.tags || []).join(" ") + " " + e.html.replace(/<[^>]+>/g, " ")).toLowerCase().includes(q);
+        body.innerHTML = GROUPS.map(([k, t, sub]) => {
+          let items = DATA.filter(e => e.project === k && hit(e));
+          if (!items.length) return "";
+          if (k === "beyond") {        // group the wider library by KB pillar
+            const pillars = [...new Set(items.map(e => e.pillar))];
+            return `<div class="libgroup fade-in"><h3>${t}</h3><p>${sub}</p>${pillars.map(p => `<div class="kicker" style="color:var(--dim);margin:16px 0 10px">${p}</div>
+              <div class="libgrid">${items.filter(e => e.pillar === p).map(card).join("")}</div>`).join("")}</div>`;
+          }
+          return `<div class="libgroup fade-in"><h3>${t}</h3><p>${sub}</p><div class="libgrid">${items.map(card).join("")}</div></div>`;
+        }).join("") || `<p class="note">Nothing matches “${q}”.</p>`;
+      };
+      draw();
+      UI.$("#lq", root).addEventListener("input", UI.debounce(e => draw(e.target.value), 150));
+    },
+  };
+
+  function card(e) {
+    return `<div class="lcard" data-lib="${e.id}">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="m">${e.num ? "KB " + String(e.num).padStart(2, "0") : "New"}</span>
+      <span class="pill ${e.project}">${LABEL[e.project]}</span></div>
+      <div class="t">${e.title}</div><div class="s">${e.subtitle}</div></div>`;
+  }
+  window.Lib = Lib;
+})();

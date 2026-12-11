@@ -1,0 +1,10 @@
+/.venv/
+/.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# generated files (rebuilt by the tools)
+**/outputs/
+.claude/
+.vercel/

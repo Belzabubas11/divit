@@ -1,0 +1,7 @@
+# Full local toolset: the website + the original Streamlit apps, command-line charts and tests
+-r requirements.txt
+streamlit==1.68.0
+plotly==7.2.0
+matplotlib==3.11.2
+scipy==1.18.1
+pytest==9.2.0

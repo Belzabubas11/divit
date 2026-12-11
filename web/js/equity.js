@@ -1,0 +1,336 @@
+/* Project 01 — Equity Research Terminal */
+(function () {
+  const { F, C } = Charts;
+  const DEF = { rf: 0.043, erp: 0.05, g: 0.025, g0: 0.08, fade: 0.01, fcf_basis: "latest", beta: 0 };
+  const S = Object.assign({ ticker: "GOOGL", peers: "MSFT,META,AMZN", offline: false, view: "desk", range: "1Y" }, DEF);
+  let last = null, dataBeta = null, chart = null, req = 0;
+
+  const DIALS = [
+    { k: "rf", name: "Risk-free rate", lib: "the-discount-rate", min: 0, max: 0.08, step: 0.0025, fmt: v => F.pct(v, 2),
+      means: "What a 'safe' 10-year US government bond pays. Every other return is priced on top of it." },
+    { k: "erp", name: "Equity risk premium", lib: "equity-risk-premium", min: 0.02, max: 0.09, step: 0.0025, fmt: v => F.pct(v, 2),
+      means: "The extra yearly return investors want for owning shares instead of bonds." },
+    { k: "beta", name: "Beta", lib: "beta", min: 0.2, max: 2.5, step: 0.05, fmt: v => v.toFixed(2),
+      means: "How much the stock swings with the market. 1 = moves with it; 0.5 = half as much." },
+    { k: "g0", name: "Next-year FCF growth", lib: "discounted-cash-flow-dcf", min: -0.05, max: 0.25, step: 0.005, fmt: v => F.pct(v, 1),
+      means: "How fast free cash flow grows in year 1 of the 5-year forecast." },
+    { k: "fade", name: "Growth fade per year", lib: "discounted-cash-flow-dcf", min: 0, max: 0.04, step: 0.0025, fmt: v => F.pct(v, 2),
+      means: "How much growth slows each year as the company matures." },
+    { k: "g", name: "Terminal growth", lib: "perpetuity-gordon-growth-model", min: 0, max: 0.04, step: 0.0025, fmt: v => F.pct(v, 2),
+      means: "Growth forever after year 5. Keep it at or below long-run GDP growth (~2–3%)." },
+  ];
+  const SRC = { rf: "FRED 10y Treasury · placeholder, date it", erp: "Damodaran implied ERP · placeholder", g: "≤ long-run nominal GDP",
+    g0: "analyst assumption", fade: "analyst assumption", beta: "Yahoo 5y monthly beta" };
+
+  function qs(extra = {}) {
+    const p = { ticker: S.ticker, peers: S.peers, offline: S.offline, rf: S.rf, erp: S.erp, g: S.g, g0: S.g0, fade: S.fade,
+      fcf_basis: S.fcf_basis, beta: S.beta || 0, ...extra };
+    return new URLSearchParams(p).toString();
+  }
+
+  function render(root) {
+    root.innerHTML = `
+      <section class="blk">${UI.explain("A one-click equity analyst",
+        "Analysts answer one question: what is this company worth per share, compared with the price today? This tool does it three ways — " +
+        UI.lib("discounted-cash-flow-dcf", "DCF") + " (future cash in today's money), " + UI.lib("comparable-company-analysis", "peer multiples") +
+        " (what similar companies trade at) and a " + UI.lib("reverse-dcf", "reverse DCF") + " (what growth the price already assumes).",
+        ["Type a ticker and 2–4 similar companies", "It pulls price history and statements from Yahoo Finance",
+          "You set the assumptions on the dials", "It values the company and writes a one-page note + Excel model"])}</section>
+      <section class="blk"><div class="panel glow" style="display:grid;grid-template-columns:160px 1fr auto auto;gap:12px;align-items:end">
+        <div class="field"><label>Ticker</label><input class="input mono" id="tk" value="${S.ticker}"></div>
+        <div class="field"><label>Peers (comma-separated)</label><input class="input mono" id="pe" value="${S.peers}"></div>
+        <label class="toggle ${S.offline ? "on" : ""}" id="off" title="Use invented data, no internet needed"><i></i>Offline demo</label>
+        <button class="btn primary" id="go">Research ↗</button>
+      </div></section>
+      <div id="eq"></div>${UI.disclaimer}`;
+    const go = () => { S.ticker = UI.$("#tk").value.trim().toUpperCase() || "GOOGL"; S.peers = UI.$("#pe").value; S.beta = 0; dataBeta = null; run(true); };
+    UI.$("#go").onclick = go;
+    UI.$$("#tk,#pe").forEach(i => i.addEventListener("keydown", e => e.key === "Enter" && go()));
+    UI.$("#off").onclick = e => { S.offline = !S.offline; e.currentTarget.classList.toggle("on", S.offline); go(); };
+    run(true);
+  }
+
+  async function run(full) {
+    const out = UI.$("#eq"); if (!out) return;
+    const my = ++req;
+    if (full) out.innerHTML = UI.loading(S.offline ? "Building the synthetic company" : `Fetching ${S.ticker} and peers from Yahoo Finance`);
+    else UI.$$(".live", out).forEach(n => (n.style.opacity = .55));
+    try {
+      const d = await UI.api("/api/equity?" + qs());
+      if (my !== req) return;
+      last = d; if (dataBeta == null) dataBeta = d.beta;
+      if (full || !UI.$("#studio")) paint(out, d); else update(d);
+    } catch (e) { if (my === req) out.innerHTML = UI.err(e); }
+  }
+
+  // ---------------------------------------------------------------- full paint
+  function paint(out, d) {
+    const cur = d.currency && d.currency !== "USD" ? d.currency + " " : "$";
+    out.innerHTML = `
+      <section class="blk fade-in">
+        <div class="blk-h"><h2>${d.name}</h2><span class="sub mono">${d.ticker} · ${d.source}</span>
+          <span class="right">${d.synthetic ? `<span class="chip syn">Synthetic data — invented</span>` : `<span class="chip">Live · Yahoo Finance</span>`}</span></div>
+        ${d.warnings.map(w => `<div class="flag">${w}</div>`).join("")}
+        <div class="grid g5 live" id="tiles"></div>
+      </section>
+
+      <section class="blk fade-in">
+        <div class="blk-h"><h2>Price chart</h2><span class="sub">drag to pan · scroll to zoom · hover for prices</span>
+          <span class="right" id="cview"></span></div>
+        <div class="panel" style="padding:12px">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px" id="ctools">
+            <div id="crange"></div>
+            <label class="toggle on" data-t="sma50"><i></i>SMA 50</label>
+            <label class="toggle on" data-t="sma200"><i></i>SMA 200</label>
+            <label class="toggle on" data-t="vol"><i></i>Volume</label>
+            <label class="toggle on" data-t="fair"><i></i>Fair-value lines</label>
+            <label class="toggle" data-t="log"><i></i>Log scale</label>
+          </div>
+          <div id="legend" class="mono" style="font-size:12px;color:var(--muted);min-height:18px;margin:0 0 6px 4px"></div>
+          <div class="tvbox" id="cbox"></div>
+          <p class="note" style="margin:10px 4px 0">${UI.lib("moving-averages", "SMA")} = simple moving average. Dashed lines mark the DCF value and the bear/bull range from the dials below.
+          “Full chart” loads TradingView’s free embedded chart (indicators, drawing tools) for real tickers.</p>
+        </div>
+      </section>
+
+      <section class="blk fade-in">
+        <div class="blk-h"><h2>Assumption studio</h2><span class="sub">every dial changes the value live · ? opens the explanation</span>
+          <span class="right"><button class="btn ghost" id="reset">Reset to defaults</button></span></div>
+        <div class="panel" style="margin-bottom:14px"><div id="chain" class="live"></div></div>
+        <div class="studio" id="studio"></div>
+        <div class="grid g2" style="margin-top:12px">
+          <div class="panel"><div class="kicker" style="color:var(--dim)">Starting cash flow</div>
+            <div style="display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap"><div id="fcfb"></div>
+            <span class="note">${UI.lib("free-cash-flow-base", "Why it matters")}: every forecast year grows from this number.</span></div></div>
+          <div class="panel"><div class="kicker" style="color:var(--dim)">Fixed inputs</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px" id="fixed"></div></div>
+        </div>
+        <div class="panel live" style="margin-top:12px"><div class="kicker" style="color:var(--dim)">The 5-year growth path these dials create</div><div id="gpath" style="display:flex;gap:10px;margin-top:12px"></div></div>
+      </section>
+
+      <section class="blk fade-in">
+        <div class="blk-h"><h2>From cash flows to a share price</h2><span class="sub">${UI.lib("present-value", "present values")}, in ${cur.trim()}</span></div>
+        <div class="panel live"><div id="bridge" class="chart"></div><div id="bridgeNote" class="note" style="text-align:center;margin-top:6px"></div></div>
+      </section>
+
+      <section class="blk fade-in grid g2">
+        <div><div class="blk-h"><h2>${UI.lib("sensitivity-table", "Sensitivity")}</h2><span class="sub">value per share · rows WACC, columns terminal growth</span></div>
+          <div class="panel live"><div id="sens"></div></div></div>
+        <div><div class="blk-h"><h2>${UI.lib("football-field", "Football field")}</h2><span class="sub">all methods on one ruler</span></div>
+          <div class="panel live"><div id="ff"></div></div></div>
+      </section>
+
+      <section class="blk fade-in">
+        <div class="blk-h"><h2>${UI.lib("comparable-company-analysis", "Peer comparison")}</h2><span class="sub">${UI.lib("p-e-ev-ebitda", "multiples")} · the median is used to price ${d.ticker}</span></div>
+        <div class="panel scroll-x live" id="comps"></div>
+      </section>
+
+      <section class="blk fade-in">
+        <div class="blk-h"><h2>Analyst note</h2><span class="sub">the one-page summary a recruiter reads</span>
+          <span class="right" style="display:flex;gap:8px"><button class="btn" id="mdl">Note (.md)</button><button class="btn primary" id="xl">Excel model ↓</button></span></div>
+        <div class="paper live" id="paper"></div>
+      </section>`;
+
+    // chart view switch
+    UI.seg(UI.$("#cview"), [["desk", "Valuation chart"], ["tv", "Full chart"]], S.view, v => { S.view = v; drawChart(d); });
+    UI.seg(UI.$("#crange"), ["1M", "3M", "6M", "1Y", "3Y", "5Y"].map(r => [r, r]), S.range, v => { S.range = v; setRange(); });
+    UI.$$("#ctools .toggle").forEach(t => t.onclick = () => { t.classList.toggle("on"); applyToggles(); });
+
+    // dials
+    const st = UI.$("#studio");
+    DIALS.forEach(dl => {
+      const el = UI.h(`<div class="dial" data-k="${dl.k}">
+        <div class="top"><span class="name">${dl.name}</span><span class="q" data-lib="${dl.lib}">?</span></div>
+        <div class="big"><b class="v"></b><span class="nudge"><button data-n="-1">−</button><button data-n="1">+</button></span></div>
+        <input type="range" min="${dl.min}" max="${dl.max}" step="${dl.step}">
+        <div class="means">${dl.means}</div><span class="src"></span></div>`);
+      const inp = UI.$("input", el);
+      const set = v => { v = Math.min(dl.max, Math.max(dl.min, +(+v).toFixed(4))); S[dl.k] = v; syncDial(el, dl); rerun(); };
+      inp.oninput = () => set(inp.value);
+      UI.$$(".nudge button", el).forEach(b => b.onclick = () => set(cur_(dl) + dl.step * +b.dataset.n));
+      st.appendChild(el); syncDial(el, dl);
+    });
+    UI.seg(UI.$("#fcfb"), [["latest", "Latest year"], ["avg3", "3-year average"]], S.fcf_basis, v => { S.fcf_basis = v; rerun(); });
+    UI.$("#fixed").innerHTML = ["Tax rate", "Pre-tax cost of debt"].map(k => `<span class="chip">🔒 ${k} ${F.pct(d.assumptions[k].value, 1)} · ${d.assumptions[k].source}</span>`).join("");
+    UI.$("#reset").onclick = () => { Object.assign(S, DEF); S.beta = 0; DIALS.forEach(dl => syncDial(UI.$(`.dial[data-k=${dl.k}]`), dl)); UI.seg(UI.$("#fcfb"), [["latest", "Latest year"], ["avg3", "3-year average"]], S.fcf_basis, v => { S.fcf_basis = v; rerun(); }); rerun(); };
+    UI.$("#xl").onclick = () => UI.download("/api/equity/excel?" + qs(), {}, d.ticker + "_valuation.xlsx");
+    UI.$("#mdl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([last.tear_sheet], { type: "text/markdown" })); a.download = last.ticker + "_tear_sheet.md"; a.click(); };
+
+    drawChart(d);
+    update(d);
+  }
+
+  const cur_ = dl => dl.k === "beta" ? (S.beta || dataBeta || 1) : S[dl.k];
+  function syncDial(el, dl) {
+    const v = cur_(dl), def = dl.k === "beta" ? dataBeta : DEF[dl.k];
+    UI.$(".v", el).textContent = dl.fmt(v); UI.$("input", el).value = v;
+    const changed = def != null && Math.abs(v - def) > 1e-9;
+    el.classList.toggle("changed", changed);
+    UI.$(".src", el).textContent = changed ? `changed · default ${dl.fmt(def)}` : SRC[dl.k];
+  }
+  const rerun = UI.debounce(() => run(false), 280);
+
+  // ---------------------------------------------------------------- live parts
+  function update(d) {
+    UI.$$(".live").forEach(n => (n.style.opacity = 1));
+    const up = d.upside, cur = d.currency && d.currency !== "USD" ? d.currency + " " : "$";
+    const fv = d.dcf.value_per_share;
+    UI.$("#tiles").innerHTML =
+      UI.tile("Share price", cur + d.price.toFixed(2), d.synthetic ? "synthetic" : "last close") +
+      UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), cur + fv.toFixed(2), `<span class="${up >= 0 ? "up" : "down"}">${F.spct(up, 0)} vs price</span>`, up >= 0 ? "hl ok" : "hl warn") +
+      UI.tile(UI.lib("wacc", "WACC"), F.pct(d.wacc, 2), "discount rate") +
+      UI.tile(UI.lib("terminal-value-share", "Terminal value share"), F.pct(d.dcf.tv_share, 0), d.dcf.tv_share > 0.75 ? "high: rests on the far future" : "of enterprise value", d.dcf.tv_share > 0.75 ? "warn" : "") +
+      UI.tile(UI.lib("reverse-dcf", "Price implies growth"), F.pct(d.implied_growth, 1), "a year, for 5 years");
+
+    // assumption chain: Rf + β·ERP = Ke → WACC → value
+    const ev = d.inputs.debt + d.price * d.inputs.shares, ew = d.price * d.inputs.shares / ev;
+    UI.$("#chain").innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:13px">
+      ${chip("Risk-free", F.pct(S.rf, 2))}<span>+</span>${chip("β", (S.beta || dataBeta).toFixed(2))}<span>×</span>${chip("ERP", F.pct(S.erp, 2))}<span>=</span>
+      ${chip(UI.lib("cost-of-equity-capm", "Cost of equity"), F.pct(d.ke, 2), 1)}<span>→ blend ${F.pct(ew, 0)} equity / ${F.pct(1 - ew, 0)} debt →</span>
+      ${chip(UI.lib("wacc", "WACC"), F.pct(d.wacc, 2), 1)}<span>→ discount 5y FCF + terminal →</span>
+      ${chip("Value / share", cur + fv.toFixed(2), 2)}</div>`;
+    UI.$("#gpath").innerHTML = d.growth_path.map((g, i) => `<div style="flex:1;text-align:center">
+      <div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.max(4, Math.abs(g) / 0.25 * 70)}px;border-radius:6px;background:${g >= 0 ? "var(--accent)" : "var(--bad)"};box-shadow:0 0 14px rgba(var(--accent-rgb),.4)"></div></div>
+      <div class="mono" style="margin-top:6px">${F.pct(g, 1)}</div><div class="note">Year ${i + 1}</div></div>`).join("") +
+      `<div style="flex:1;text-align:center;border-left:1px dashed var(--line-2)"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.max(4, S.g / 0.25 * 70)}px;border-radius:6px;background:var(--latte)"></div></div><div class="mono" style="margin-top:6px">${F.pct(S.g, 1)}</div><div class="note">forever</div></div>`;
+
+    // bridge
+    const nd = d.inputs.debt - d.inputs.cash;
+    Charts.bridge(UI.$("#bridge"), [
+      ...d.dcf.pv_fcf_years.map((v, i) => ({ label: "Y" + (i + 1), value: v, sub: "PV FCF" })),
+      { label: "Terminal", value: d.dcf.pv_terminal, sub: "PV" },
+      { label: "Enterprise", value: d.dcf.enterprise_value, total: true, sub: "value" },
+      { label: "Net debt", value: -nd, sub: nd >= 0 ? "minus" : "plus cash" },
+      { label: "Equity", value: d.dcf.equity_value, total: true, sub: "value" },
+    ], { fmt: v => F.big(v, cur.trim() === "$" ? "$" : "") });
+    UI.$("#bridgeNote").innerHTML = `Equity value ${F.big(d.dcf.equity_value)} ÷ ${F.big(d.inputs.shares, "")} shares = <b class="mono" style="color:var(--accent)">${cur}${fv.toFixed(2)} per share</b>`;
+
+    // sensitivity heat table
+    const sv = d.sens.data.flat(), lo = Math.min(...sv), hi = Math.max(...sv);
+    const heat = v => { const t = (v - lo) / (hi - lo || 1); return `rgba(${Math.round(239 - t * 80)},${Math.round(125 + t * 83)},${Math.round(108 + t * 30)},${0.18 + t * 0.32})`; };
+    UI.$("#sens").innerHTML = `<table class="tbl heat"><tr><th>WACC \\ g</th>${d.sens.columns.map(c => `<th style="text-align:center">${c}</th>`).join("")}</tr>
+      ${d.sens.index.map((r, i) => `<tr><td class="mono">${r}</td>${d.sens.data[i].map((v, j) => `<td class="${i === 1 && j === 1 ? "base" : ""}" style="background:${heat(v)}">${v.toFixed(2)}</td>`).join("")}</tr>`).join("")}</table>
+      <p class="note">Outlined = base case. Price today ${cur}${d.price.toFixed(2)}. Spread ${F.pct((hi - lo) / fv, 0)} of base value across this grid.</p>`;
+
+    // football field
+    const imp = Object.values(d.implied).filter(v => v != null);
+    const rows = [
+      { label: "DCF sensitivity", lo, hi, color: C.caramel },
+      { label: "Bear → Bull", lo: Math.min(d.scenarios.Bear, d.scenarios.Bull), hi: Math.max(d.scenarios.Bear, d.scenarios.Bull), color: C.latte },
+    ];
+    if (imp.length) rows.push({ label: "Peer multiples", lo: Math.min(...imp), hi: Math.max(...imp), color: C.cinnamon });
+    Charts.ranges(UI.$("#ff"), rows, { marker: { value: d.price, label: "Price " + cur + d.price.toFixed(2) }, fmt: v => cur + v.toFixed(0) });
+
+    // comps
+    const cc = d.comps;
+    const med = cc.columns.map((_, j) => { const v = cc.data.map(r => r[j]).filter(x => x != null).sort((a, b) => a - b); const m = v.length; return m ? (m % 2 ? v[(m - 1) / 2] : (v[m / 2 - 1] + v[m / 2]) / 2) : null; });
+    const fmtC = (c, v) => c === "mkt_cap" || c === "ev" ? F.big(v) : F.x(v);
+    const head = { mkt_cap: "Market cap", ev: "Enterprise value" };
+    UI.$("#comps").innerHTML = `<table class="tbl"><tr><th>Company</th>${cc.columns.map(c => `<th>${head[c] || c}</th>`).join("")}</tr>
+      ${cc.index.map((n, i) => `<tr><td class="mono">${n}</td>${cc.data[i].map((v, j) => `<td>${fmtC(cc.columns[j], v)}</td>`).join("")}</tr>`).join("")}
+      <tr class="strong"><td>Median</td>${med.map((v, j) => `<td style="color:var(--accent)">${fmtC(cc.columns[j], v)}</td>`).join("")}</tr>
+      <tr><td><b>${d.ticker}</b> (target)</td><td>${F.big(d.ratios["Market cap"])}</td><td>${F.big(d.ratios["Enterprise value"])}</td>
+        ${["EV/EBITDA", "P/E", "EV/Sales"].map(k => `<td>${F.x(d.ratios[k])}</td>`).join("")}</tr>
+      <tr><td>Implied price at peer median</td><td></td><td></td>${["EV/EBITDA", "P/E", "EV/Sales"].map(k => `<td style="color:var(--cream)">${d.implied[k] != null ? cur + d.implied[k].toFixed(2) : "—"}</td>`).join("")}</tr></table>`;
+
+    // tear sheet
+    UI.$("#paper").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:start;gap:20px;flex-wrap:wrap">
+        <div><span class="badge">${d.synthetic ? "SYNTHETIC" : "RESEARCH NOTE"}</span><h3 style="margin-top:10px">${d.name}</h3>
+        <div class="k" style="margin-top:4px">${d.ticker} · ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div></div>
+        <div style="text-align:right"><div class="k">Fair value (DCF)</div><div class="v" style="font-size:30px">${cur}${fv.toFixed(2)}</div><div class="k" style="color:${up >= 0 ? "#3e7a2c" : "#b0412f"}">${F.spct(up, 0)} vs ${cur}${d.price.toFixed(2)}</div></div></div>
+      <div class="row">${[["WACC", F.pct(d.wacc, 2)], ["Terminal g", F.pct(S.g, 1)], ["Bear / Bull", `${d.scenarios.Bear.toFixed(0)} / ${d.scenarios.Bull.toFixed(0)}`],
+        ["P/E", F.x(d.ratios["P/E"])], ["EV/EBITDA", F.x(d.ratios["EV/EBITDA"])], ["ROE", F.pct(d.ratios.ROE, 1)]].map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}</div>
+      ${md(d.tear_sheet.replace(/^# .*\n/, "").replace(/^\*Data:.*\n/m, ""))}`;
+
+    // fair-value lines on the desk chart
+    if (chart && S.view === "desk") chart.setFair(d);
+  }
+  const chip = (k, v, hl) => `<span style="display:inline-flex;flex-direction:column;padding:8px 12px;border-radius:12px;border:1px solid ${hl ? "rgba(var(--accent-rgb),.6)" : "var(--line-2)"};background:${hl === 2 ? "rgba(var(--accent-rgb),.2)" : "var(--glass)"};${hl ? "box-shadow:0 0 18px rgba(var(--accent-rgb),.2)" : ""}">
+    <span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)">${k}</span><b style="font-size:16px;color:${hl ? "var(--accent)" : "var(--cream)"}">${v}</b></span>`;
+
+  function md(t) {
+    const inl = s => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
+    let out = "", list = false;
+    t.split("\n").forEach(l => {
+      if (/^- /.test(l)) { if (!list) { out += "<ul>"; list = true; } out += `<li>${inl(l.slice(2))}</li>`; return; }
+      if (list) { out += "</ul>"; list = false; }
+      if (/^## /.test(l)) out += `<div class="k" style="margin-top:18px">${l.slice(3)}</div>`;
+      else if (l.trim()) out += `<p>${inl(l)}</p>`;
+    });
+    return out + (list ? "</ul>" : "");
+  }
+
+  // ---------------------------------------------------------------- chart (TradingView Lightweight Charts / TradingView widget)
+  function drawChart(d) {
+    const box = UI.$("#cbox"); if (!box) return;
+    if (chart) { chart.remove(); chart = null; }
+    box.innerHTML = "";
+    UI.$("#ctools").style.display = S.view === "desk" ? "flex" : "none";
+    UI.$("#legend").style.display = S.view === "desk" ? "" : "none";
+    if (S.view === "tv") {
+      if (d.synthetic) { box.innerHTML = `<div class="loading" style="height:100%;animation:none">TradingView needs a real ticker — switch off Offline demo.</div>`; return; }
+      const wrap = UI.h(`<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>`);
+      const sc = document.createElement("script");
+      sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"; sc.async = true;
+      sc.text = JSON.stringify({ autosize: true, symbol: d.ticker, interval: "D", timezone: "Etc/UTC", theme: "dark", style: "1", locale: "en",
+        backgroundColor: "rgba(58, 40, 31, 1)", gridColor: "rgba(245, 233, 218, 0.06)", allow_symbol_change: true, withdateranges: true,
+        hide_side_toolbar: false, details: true, studies: ["STD;SMA", "STD;RSI"], support_host: "https://www.tradingview.com" });
+      wrap.appendChild(sc); box.appendChild(wrap); return;
+    }
+    if (!window.LightweightCharts) { box.innerHTML = UI.err("Chart library did not load (offline?)."); return; }
+    const LW = LightweightCharts;
+    const ch = LW.createChart(box, {
+      autoSize: true,
+      layout: { background: { type: "solid", color: "#3a281f" }, textColor: "#c4ab95", fontFamily: "IBM Plex Mono", fontSize: 11 },
+      grid: { vertLines: { color: "rgba(245,233,218,.05)" }, horzLines: { color: "rgba(245,233,218,.05)" } },
+      crosshair: { mode: LW.CrosshairMode.Normal, vertLine: { color: "rgba(241,214,162,.5)", labelBackgroundColor: "#6a4a39" }, horzLine: { color: "rgba(241,214,162,.5)", labelBackgroundColor: "#6a4a39" } },
+      rightPriceScale: { borderColor: "rgba(245,233,218,.15)", scaleMargins: { top: 0.08, bottom: 0.22 } },
+      timeScale: { borderColor: "rgba(245,233,218,.15)", rightOffset: 6, timeVisible: false },
+    });
+    const candles = ch.addCandlestickSeries({ upColor: "#9fd08a", downColor: "#ef7d6c", borderUpColor: "#9fd08a", borderDownColor: "#ef7d6c", wickUpColor: "#b6dca5", wickDownColor: "#f19a8c" });
+    candles.setData(d.candles.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+    const vol = ch.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+    ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    vol.setData(d.candles.map(c => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(159,208,138,.35)" : "rgba(239,125,108,.35)" })));
+    const sma = n => d.candles.map((c, i) => i < n - 1 ? null : { time: c.time, value: d.candles.slice(i - n + 1, i + 1).reduce((s, x) => s + x.close, 0) / n }).filter(Boolean);
+    const s50 = ch.addLineSeries({ color: "#eaa75a", lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
+    const s200 = ch.addLineSeries({ color: "#f1d6a2", lineWidth: 2, lineStyle: 0, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
+    s50.setData(sma(50)); s200.setData(sma(200));
+    let fair = [];
+    const legend = UI.$("#legend");
+    const lastC = d.candles[d.candles.length - 1];
+    const leg = c => { if (!c) return; const chg = c.close / c.open - 1;
+      legend.innerHTML = `<b style="color:var(--cream)">${d.ticker}</b> · 1D &nbsp; O <b>${c.open.toFixed(2)}</b> H <b>${c.high.toFixed(2)}</b> L <b>${c.low.toFixed(2)}</b> C <b>${c.close.toFixed(2)}</b> <span class="${chg >= 0 ? "up" : "down"}">${F.spct(chg, 2)}</span>
+        &nbsp; <span style="color:#eaa75a">— SMA50</span> <span style="color:#f1d6a2">— SMA200</span>`; };
+    leg(lastC);
+    ch.subscribeCrosshairMove(p => { const c = p && p.seriesData && p.seriesData.get(candles); leg(c || lastC); });
+    chart = {
+      remove: () => ch.remove(), ch, candles, s50, s200, vol,
+      setFair(dd) {
+        fair.forEach(l => candles.removePriceLine(l)); fair = [];
+        if (!UI.$('[data-t="fair"]').classList.contains("on")) return;
+        const add = (price, title, color, style) => fair.push(candles.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }));
+        add(dd.dcf.value_per_share, "DCF value", "#eaa75a", 2);
+        add(dd.scenarios.Bear, "Bear", "rgba(239,125,108,.8)", 3);
+        add(dd.scenarios.Bull, "Bull", "rgba(159,208,138,.8)", 3);
+      },
+    };
+    chart.setFair(last || d);
+    applyToggles(); setRange();
+  }
+  function applyToggles() {
+    if (!chart) return;
+    const on = k => UI.$(`[data-t="${k}"]`).classList.contains("on");
+    chart.s50.applyOptions({ visible: on("sma50") }); chart.s200.applyOptions({ visible: on("sma200") }); chart.vol.applyOptions({ visible: on("vol") });
+    chart.ch.priceScale("right").applyOptions({ mode: on("log") ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal });
+    chart.setFair(last);
+  }
+  function setRange() {
+    if (!chart || !last) return;
+    const days = { "1M": 30, "3M": 91, "6M": 182, "1Y": 365, "3Y": 1095, "5Y": 1826 }[S.range];
+    const end = last.candles[last.candles.length - 1].time, from = end - days * 86400;
+    chart.ch.timeScale().setVisibleRange({ from: Math.max(from, last.candles[0].time), to: end });
+  }
+
+  window.Projects.equity = { render };
+})();

@@ -1,0 +1,71 @@
+"""Convert yfinance statements into the engine's input format (line items as rows, years as columns)."""
+import numpy as np
+import pandas as pd
+
+# engine line item -> (statement, candidate yfinance row labels in order of preference)
+MAP = {
+    "Revenue": ("inc", ["Total Revenue", "Operating Revenue"]),
+    "COGS": ("inc", ["Cost Of Revenue", "Reconciled Cost Of Revenue"]),
+    "Operating Income": ("inc", ["Operating Income", "EBIT"]),
+    "Interest Expense": ("inc", ["Interest Expense", "Interest Expense Non Operating"]),
+    "Net Income": ("inc", ["Net Income", "Net Income Common Stockholders"]),
+    "Depreciation": ("cf", ["Depreciation And Amortization", "Depreciation Amortization Depletion"]),
+    "Cash": ("bs", ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"]),
+    "Receivables": ("bs", ["Accounts Receivable", "Receivables"]),
+    "Inventory": ("bs", ["Inventory"]),
+    "Current Assets": ("bs", ["Current Assets"]),
+    "PP&E": ("bs", ["Net PPE"]),
+    "Total Assets": ("bs", ["Total Assets"]),
+    "Current Liabilities": ("bs", ["Current Liabilities"]),
+    "Total Debt": ("bs", ["Total Debt"]),
+    "Total Liabilities": ("bs", ["Total Liabilities Net Minority Interest"]),
+    "Equity": ("bs", ["Stockholders Equity", "Common Stock Equity"]),
+    "Retained Earnings": ("bs", ["Retained Earnings"]),
+    "Shares": ("bs", ["Ordinary Shares Number", "Share Issued"]),
+    "Operating Cash Flow": ("cf", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"]),
+    "Capex": ("cf", ["Capital Expenditure"]),
+}
+
+
+def from_statements(inc, bs, cf, verbose=True):
+    src = {"inc": inc, "bs": bs, "cf": cf}
+    years = sorted(set(inc.columns) & set(bs.columns) & set(cf.columns))   # oldest -> newest
+    rows, missing = {}, []
+    for item, (which, names) in MAP.items():
+        df = src[which]
+        hit = next((n for n in names if n in df.index and df.loc[n, years].notna().any()), None)
+        if hit is None:
+            missing.append(item)
+            rows[item] = pd.Series(np.nan, index=years)
+        else:
+            rows[item] = df.loc[hit, years].astype(float)
+    out = pd.DataFrame(rows).T
+    # Yahoo's "Total Liabilities Net Minority Interest" excludes non-controlling interest, so
+    # assets != liabilities + shareholders' equity. Treat NCI as a non-shareholder claim.
+    if "Minority Interest" in bs.index:
+        out.loc["Total Liabilities"] = out.loc["Total Liabilities"] + bs.loc["Minority Interest", years].astype(float).fillna(0)
+    out.loc["Capex"] = out.loc["Capex"].abs()                     # yfinance reports capex as negative
+    out.loc["Interest Expense"] = out.loc["Interest Expense"].abs()
+    if "Inventory" in missing:                                    # service firms carry none: 0 is the honest value
+        out.loc["Inventory"] = 0.0
+        missing.remove("Inventory")
+    elif out.loc["Inventory"].isna().any():                       # e.g. Alphabet: inventory stopped being reported separately
+        if verbose:                                               # (immaterial, folded into other current assets) -> treat as 0
+            print("NOTE: Inventory not reported for", [str(c.year) for c in out.columns[out.loc["Inventory"].isna()]], "-> set to 0")
+        out.loc["Inventory"] = out.loc["Inventory"].fillna(0.0)
+    out.columns = [f"FY{c.year}" for c in out.columns]
+    # Yahoo's oldest year is often half-empty: drop years with blanks, keep the clean recent ones
+    clean = out.loc[:, out.notna().all()]
+    if verbose and clean.shape[1] < out.shape[1]:
+        print("NOTE: dropped years with blank rows:", [c for c in out.columns if c not in clean.columns])
+    if verbose and missing:
+        print("WARNING, rows not found (fill them by hand):", missing)
+    return clean if clean.shape[1] >= 2 else out
+
+
+def from_yfinance(ticker, verbose=True):
+    import os, sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from yf_setup import yf
+    t = yf().Ticker(ticker)
+    return from_statements(t.income_stmt, t.balance_sheet, t.cashflow, verbose)
