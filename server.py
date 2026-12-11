@@ -169,9 +169,12 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
 
 @app.post("/api/statements/excel")
 async def statements_excel(source: str = Form("ticker"), ticker: str = Form("GOOGL"), file: UploadFile | None = File(None)):
-    fb = await file.read() if file else None
-    df, name, _ = _statements(source, ticker, fb, file.filename if file else "")
-    res = E.analyse(df, name=name)
+    try:
+        fb = await file.read() if file else None
+        df, name, _ = _statements(source, ticker, fb, file.filename if file else "")
+        res = E.analyse(df, name=name)
+    except Exception as e:                        # same clear message as the page, not a bare 500
+        raise HTTPException(422, f"Engine stopped: {e}")
     buf = io.BytesIO()
     E.write_report(res, buf, name)
     return Response(buf.getvalue(), media_type=XLSX,

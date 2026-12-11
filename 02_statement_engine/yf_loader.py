@@ -9,7 +9,7 @@ MAP = {
     "Operating Income": ("inc", ["Operating Income", "EBIT"]),
     "Interest Expense": ("inc", ["Interest Expense", "Interest Expense Non Operating"]),
     "Net Income": ("inc", ["Net Income", "Net Income Common Stockholders"]),
-    "Depreciation": ("cf", ["Depreciation And Amortization", "Depreciation Amortization Depletion"]),
+    "Depreciation": ("cf", ["Depreciation And Amortization", "Depreciation Amortization Depletion", "Depreciation"]),
     "Cash": ("bs", ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"]),
     "Receivables": ("bs", ["Accounts Receivable", "Receivables"]),
     "Inventory": ("bs", ["Inventory"]),
@@ -25,6 +25,9 @@ MAP = {
     "Operating Cash Flow": ("cf", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"]),
     "Capex": ("cf", ["Capital Expenditure"]),
 }
+# second-choice rows on another statement, used year by year where the main rows are blank
+FALLBACK = {"Depreciation": [("inc", "Reconciled Depreciation")],
+            "Operating Income": [("inc", "Total Operating Income As Reported")]}
 
 
 def from_statements(inc, bs, cf, verbose=True):
@@ -33,12 +36,16 @@ def from_statements(inc, bs, cf, verbose=True):
     rows, missing = {}, []
     for item, (which, names) in MAP.items():
         df = src[which]
-        hit = next((n for n in names if n in df.index and df.loc[n, years].notna().any()), None)
-        if hit is None:
+        # combine every candidate row, year by year, in order of preference (Yahoo leaves different gaps
+        # depending on where it is asked from, e.g. a cloud server vs. a home PC)
+        cands = [df.loc[n, years] for n in names if n in df.index]
+        cands += [src[w].loc[n, years] for w, n in FALLBACK.get(item, []) if n in src[w].index]
+        row = pd.Series(np.nan, index=years, dtype=float)
+        for c in cands:
+            row = row.combine_first(c.astype(float))
+        if row.isna().all():
             missing.append(item)
-            rows[item] = pd.Series(np.nan, index=years)
-        else:
-            rows[item] = df.loc[hit, years].astype(float)
+        rows[item] = row
     out = pd.DataFrame(rows).T
     # Yahoo's "Total Liabilities Net Minority Interest" excludes non-controlling interest, so
     # assets != liabilities + shareholders' equity. Treat NCI as a non-shareholder claim.
