@@ -77,16 +77,32 @@
       <section class="blk fade-in">
         <div class="blk-h"><h2>${d.name}</h2><span class="sub mono">${Q ? `latest quarter ${L} · ${yrs[0]} – ${L}` : `${yrs[0]} – ${L}`}</span>
           <span class="right">${d.synthetic ? `<span class="chip syn">Synthetic data — invented</span>` : `<span class="chip">Live · ${(d.source || "Yahoo Finance").split(" · ")[0]} · ${Q ? "quarterly" : "annual"}</span>`}</span></div>
-        <div class="grid g5">
-          ${BK ? UI.tile(UI.lib("profitability-ratios", "Return on equity"), F.pct(r("ROE"), 1), "net income ÷ equity" + (Q ? " · annualised" : ""), r("ROE") >= 0.1 ? "ok" : r("ROE") < 0.05 ? "warn" : "")
-             : UI.tile(UI.lib("piotroski-f", "Piotroski F"), fz + "<span style='font-size:16px;color:var(--dim)'>/9</span>", fz >= 7 ? "strong" : fz <= 3 ? "weak" : "average", fz >= 7 ? "ok" : fz <= 3 ? "warn" : "")}
-          ${BK ? UI.tile(UI.lib("profitability-ratios", "Efficiency ratio"), F.pct(r("Efficiency ratio"), 0), "costs per $ of revenue · lower is leaner", r("Efficiency ratio") > 0.65 ? "warn" : r("Efficiency ratio") < 0.55 ? "ok" : "")
-             : UI.tile(UI.lib("altman-z", "Altman Z"), z == null ? "—" : z.toFixed(2), zone + " · book-equity version", z > 3 ? "ok" : z < 1.8 ? "warn" : "")}
+        ${BK ? `<div class="grid g5">
+          ${UI.tile(UI.lib("profitability-ratios", "Return on equity"), F.pct(r("ROE"), 1), "net income ÷ equity" + (Q ? " · annualised" : ""), r("ROE") >= 0.1 ? "ok" : r("ROE") < 0.05 ? "warn" : "")}
+          ${UI.tile(UI.lib("profitability-ratios", "Efficiency ratio"), F.pct(r("Efficiency ratio"), 0), "costs per $ of revenue · lower is leaner", r("Efficiency ratio") > 0.65 ? "warn" : r("Efficiency ratio") < 0.55 ? "ok" : "")}
           ${UI.tile(UI.lib("red-flag-rules", "Red flags"), d.flags.length, d.flags.length ? "rules fired in " + L + (YA ? " vs " + YA : "") : "none fired", d.flags.length ? "warn hl" : "ok")}
           ${Q ? UI.tile(UI.lib("growth-cagr", "Revenue YoY"), F.spct(d.cagr.Revenue, 1), YA ? `${L} vs ${YA}` : "needs 5 quarters", d.cagr.Revenue < 0 ? "warn" : "")
              : UI.tile(UI.lib("growth-cagr", "Revenue CAGR"), F.pct(d.cagr.Revenue, 1), "a year, " + yrs.length + " years")}
-          ${BK ? UI.tile(UI.lib("leverage-ratios", "Equity / assets"), F.pct(r("Equity/Assets"), 1), "capital cushion", r("Equity/Assets") < 0.06 ? "warn" : "")
-             : UI.tile(UI.lib("cash-conversion", "Cash conversion"), F.x(r("Cash conversion (CFO/NI)"), 2), "operating cash ÷ net income", r("Cash conversion (CFO/NI)") < 0.8 ? "warn" : "")}
+          ${UI.tile(UI.lib("leverage-ratios", "Equity / assets"), F.pct(r("Equity/Assets"), 1), "capital cushion", r("Equity/Assets") < 0.06 ? "warn" : "")}`
+        : (() => {                                   // the six numbers an analyst reads first
+          const B = Q ? YA : P;                        // compare with the same quarter a year ago, or the year before
+          const om = y => s("Operating Income", y) / s("Revenue", y);
+          const fcf = y => s("Operating Cash Flow", y) - s("Capex", y);
+          const eps = y => s("Net Income", y) / s("Shares", y);
+          const g = B ? s("Revenue", L) / s("Revenue", B) - 1 : null;
+          const dm = B ? (om(L) - om(B)) * 100 : null;
+          const eg = B && eps(B) > 0 ? eps(L) / eps(B) - 1 : null;
+          const inv = (d.investments || {})[L] || 0;  // marketable securities count as cash here
+          const nc = s("Cash", L) + inv - s("Total Debt", L);
+          const vs = B ? `${L} vs ${B}` : "needs an earlier period";
+          return `<div class="grid g3">
+          ${UI.tile(UI.lib("growth-cagr", "Revenue growth"), F.spct(g, 1), vs + (Q ? "" : ` · ${F.pct(d.cagr.Revenue, 1)} a year ${lbl(yrs[0])}–${lbl(L)}`), g < 0 ? "warn" : g > 0.1 ? "ok" : "")}
+          ${UI.tile(UI.lib("profitability-ratios", "Operating margin"), F.pct(om(L), 1), dm == null ? "operating profit ÷ revenue" : `${dm >= 0 ? "+" : "−"}${Math.abs(dm).toFixed(1)} pts vs ${B}`, dm < -2 ? "warn" : dm > 1 ? "ok" : "")}
+          ${UI.tile(UI.lib("the-cash-flow-statement", "Free cash flow"), F.big(fcf(L)), `${F.pct(fcf(L) / s("Revenue", L), 1)} of revenue · operating cash − capex`, fcf(L) < 0 ? "warn hl" : "")}
+          ${UI.tile(UI.lib("p-e-ev-ebitda", "EPS growth"), eg == null ? "—" : F.spct(eg, 1), `≈ $${F.n(eps(L), 2)} a share vs $${B ? F.n(eps(B), 2) : "—"} · net income ÷ shares`, eg < 0 ? "warn" : eg > 0.1 ? "ok" : "")}
+          ${UI.tile(UI.lib("profitability-ratios", "Return on equity"), F.pct(r("ROE"), 1), "net income ÷ equity" + (Q ? " · annualised" : ""), r("ROE") >= 0.15 ? "ok" : r("ROE") < 0.05 ? "warn" : "")}
+          ${UI.tile(UI.lib("leverage-ratios", nc >= 0 ? "Net cash" : "Net debt"), F.big(Math.abs(nc)), `cash ${F.big(s("Cash", L))}${inv ? " + investments " + F.big(inv) : ""} − debt ${F.big(s("Total Debt", L))}`, nc >= 0 ? "ok" : -nc > 3 * Math.max(s("Operating Income", L) * (Q ? 4 : 1), 1) ? "warn" : "")}`;
+        })()}
         </div>
       </section>
       <section class="blk fade-in grid g2">

@@ -43,6 +43,8 @@ FLOW = {
 }
 GROSS_PROFIT = ["GrossProfit"]
 SHARES = ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"]
+INVESTMENTS = ["MarketableSecuritiesCurrent", "ShortTermInvestments", "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+               "OtherShortTermInvestments"]
 STOCK = {
     "Cash": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
              "CashAndCashEquivalents"],
@@ -330,6 +332,7 @@ def from_facts(facts, cik=None, quarterly=False):
     sh = _series(facts, SHARES, ccy, "flow", additive=False)
     shares_out = _series(facts, ["CommonStockSharesOutstanding", "EntityCommonStockSharesOutstanding"], ccy, "stock")
     stock = {k: _series(facts, tags, ccy, "stock") for k, tags in STOCK.items()}
+    invest = _series(facts, INVESTMENTS, ccy, "stock")
     extra = {n: _series(facts, t, ccy, "stock") for n, t in
              (("liab", LIABILITIES), ("eq_nci", EQUITY_INCL_NCI), ("nci", NCI), ("d_nc", DEBT_NONCURRENT),
               ("d_c", DEBT_CURRENT), ("d_tot", DEBT_TOTAL), ("d_s", DEBT_SHORT))}
@@ -392,8 +395,11 @@ def from_facts(facts, cik=None, quarterly=False):
                         "derived": bool(f.get("derived")),
                         "url": f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace('-', '')}/{acc}-index.htm"
                         if cik and acc else ""})
+    # short-term investments (marketable securities): not an engine line, shown with cash in "net cash"
+    inv = {lab(e): float(v) for e in out.columns if not np.isnan(v := _at(invest, e))}
     out.columns = [lab(e) for e in out.columns]
-    out.attrs.update(notes=notes, filings=filings, currency=ccy, source="SEC EDGAR · 10-Q / 10-K filings")
+    out.attrs.update(notes=notes, filings=filings, currency=ccy, source="SEC EDGAR · 10-Q / 10-K filings",
+                     investments=inv)
     return out          # may still have blanks: the caller fills them (Yahoo) and then calls clean()
 
 

@@ -239,7 +239,8 @@ def _analyse(source, ticker, fb, filename, period):
     df, name, synthetic = _statements(source, ticker, fb, filename, quarterly=q)
     notes = list(getattr(df, "attrs", {}).get("notes", []))
     meta = {"data_source": df.attrs.get("source", "") if source == "ticker" else "",
-            "filings": df.attrs.get("filings", []) if source == "ticker" else []}
+            "filings": df.attrs.get("filings", []) if source == "ticker" else [],
+            "investments": df.attrs.get("investments", {}) if source == "ticker" else {}}
     is_bank = df.attrs.get("kind") == "bank"
     M = B if is_bank else E                  # banks: their own ratios, flags and narrative (bank.py)
     meta["kind"] = "bank" if is_bank else "company"
@@ -284,7 +285,7 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
     s = res["statements"]
     return {"name": name, "synthetic": synthetic, "years": list(s.columns),
             "period": "quarter" if qoq is not None else "annual", "data_notes": res.get("data_notes", []),
-            "source": res.get("data_source", ""), "filings": res.get("filings", []), "qoq": frame(qoq) if qoq is not None else None,
+            "source": res.get("data_source", ""), "filings": res.get("filings", []), "investments": res.get("investments", {}), "qoq": frame(qoq) if qoq is not None else None,
             "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
