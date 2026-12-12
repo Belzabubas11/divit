@@ -139,10 +139,11 @@ def red_flags(df):
         if bool(cond):
             flags.append(msg)
 
-    add(r.loc["DSO (days)", y] > 1.15 * r.loc["DSO (days)", p],
+    # a prior value of 0 means "none reported", not a base to grow from: those rules then stay silent
+    add(r.loc["DSO (days)", p] > 0 and r.loc["DSO (days)", y] > 1.15 * r.loc["DSO (days)", p],
         f"Receivables days up {r.loc['DSO (days)', y] / r.loc['DSO (days)', p] - 1:.0%}: "
         "revenue may be booked faster than cash arrives")
-    add(r.loc["DIO (days)", y] > 1.20 * r.loc["DIO (days)", p],
+    add(r.loc["DIO (days)", p] > 0 and r.loc["DIO (days)", y] > 1.20 * r.loc["DIO (days)", p],
         "Inventory days up more than 20%: slow sales or obsolete stock")
     add(r.loc["Cash conversion (CFO/NI)", y] < 0.8,
         f"Operating cash flow is only {r.loc['Cash conversion (CFO/NI)', y]:.2f}x net income: earnings quality is weak")

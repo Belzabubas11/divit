@@ -30,7 +30,7 @@ FALLBACK = {"Depreciation": [("inc", "Reconciled Depreciation")],
             "Operating Income": [("inc", "Total Operating Income As Reported")]}
 
 
-def from_statements(inc, bs, cf, verbose=True):
+def from_statements(inc, bs, cf, verbose=True, quarterly=False):
     src = {"inc": inc, "bs": bs, "cf": cf}
     years = sorted(set(inc.columns) & set(bs.columns) & set(cf.columns))   # oldest -> newest
     rows, missing = {}, []
@@ -70,7 +70,8 @@ def from_statements(inc, bs, cf, verbose=True):
         if verbose:                                               # (immaterial, folded into other current assets) -> treat as 0
             print("NOTE: Inventory not reported for", [str(c.year) for c in out.columns[out.loc["Inventory"].isna()]], "-> set to 0")
         out.loc["Inventory"] = out.loc["Inventory"].fillna(0.0)
-    out.columns = [f"FY{c.year}" for c in out.columns]
+    # annual -> "FY2025"; quarterly -> calendar quarter of the period end, e.g. "Q3 2026"
+    out.columns = [f"Q{(c.month - 1) // 3 + 1} {c.year}" if quarterly else f"FY{c.year}" for c in out.columns]
     # Yahoo's oldest year is often half-empty: drop years with blanks, keep the clean recent ones
     clean = out.loc[:, out.notna().all()]
     if verbose and clean.shape[1] < out.shape[1]:
@@ -80,9 +81,11 @@ def from_statements(inc, bs, cf, verbose=True):
     return clean if clean.shape[1] >= 2 else out
 
 
-def from_yfinance(ticker, verbose=True):
+def from_yfinance(ticker, verbose=True, quarterly=False):
     import os, sys
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from yf_setup import yf
     t = yf().Ticker(ticker)
+    if quarterly:   # Yahoo keeps ~5 quarters of cash flow, so ~5 complete quarters: enough for one YoY
+        return from_statements(t.quarterly_income_stmt, t.quarterly_balance_sheet, t.quarterly_cashflow, verbose, True)
     return from_statements(t.income_stmt, t.balance_sheet, t.cashflow, verbose)

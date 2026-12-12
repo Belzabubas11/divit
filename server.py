@@ -135,10 +135,14 @@ def equity_excel(ticker: str = "GOOGL", peers: str = "MSFT,META,AMZN", offline: 
 
 
 # =========================================================== Statement Analysis Engine
-def _statements(source, ticker, file_bytes, filename):
+FLOWS = ["Revenue", "COGS", "Operating Income", "Interest Expense", "Net Income", "Depreciation",
+         "Operating Cash Flow", "Capex"]
+
+
+def _statements(source, ticker, file_bytes, filename, quarterly=False):
     if source == "ticker":
         t = ticker.strip().upper()
-        return cached(("st", t), lambda: yf_loader.from_yfinance(t, verbose=False)), t, False
+        return cached(("st", t, quarterly), lambda: yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)), t, False
     if source == "upload":
         if not file_bytes:
             raise ValueError("No file uploaded")
@@ -149,16 +153,46 @@ def _statements(source, ticker, file_bytes, filename):
     return E.sample_statements(troubled), ("Troubled" if troubled else "Healthy") + " sample (synthetic)", True
 
 
+def _analyse(source, ticker, fb, filename, period):
+    """Annual: the engine as is. Quarterly (ticker only): ratios and scores on the quarter x 4
+    (annualised run-rate, so ROE/turnover/days read like annual ones); statements stay as reported;
+    growth both vs the same quarter a year earlier (YoY) and vs the previous quarter (QoQ)."""
+    q = period == "quarter" and source == "ticker"
+    df, name, synthetic = _statements(source, ticker, fb, filename, quarterly=q)
+    if not q:
+        res = E.analyse(df, name=name)
+        return res, name, synthetic, None
+    df = E.validate(df)
+    ann = df.copy()
+    ann.loc[FLOWS] = ann.loc[FLOWS] * 4
+    res = E.analyse(ann, name=name)
+    res["statements"] = df
+    res["ratios"].loc["Free cash flow"] = df.loc["Operating Cash Flow"] - df.loc["Capex"]
+    res["yoy"] = df / df.shift(4, axis=1).where(df.shift(4, axis=1) != 0) - 1   # vs same quarter last year
+    res["yoy"] = res["yoy"].where(df.shift(4, axis=1).notna())
+    qoq = df.pct_change(axis=1)
+    n = df.shape[1]
+    if n >= 5:   # flags and Piotroski: latest quarter vs the same quarter a year earlier (no seasonality)
+        res["flags"] = E.red_flags(ann.iloc[:, [n - 5, n - 1]])
+        res["piotroski"] = pd.Series({ann.columns[i]: int(E.piotroski(ann.iloc[:, [i - 4, i]]).iloc[0])
+                                      for i in range(4, n)})
+    rev_yoy = res["yoy"].loc["Revenue"].iloc[-1]
+    res["cagr"] = {"Revenue": rev_yoy, "Net Income": res["yoy"].loc["Net Income"].iloc[-1]}
+    res["narrative"] = E.narrative(name, res).replace("grew revenue at ", "grew revenue ", 1).replace(" a year,", " year on year,", 1)
+    return res, name, synthetic, qoq
+
+
 @app.post("/api/statements")
-async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), file: UploadFile | None = File(None)):
+async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), period: str = Form("annual"),
+                     file: UploadFile | None = File(None)):
     try:
         fb = await file.read() if file else None
-        df, name, synthetic = _statements(source, ticker, fb, file.filename if file else "")
-        res = E.analyse(df, name=name)
+        res, name, synthetic, qoq = _analyse(source, ticker, fb, file.filename if file else "", period)
     except Exception as e:
         raise HTTPException(422, f"Engine stopped: {e}")
     s = res["statements"]
     return {"name": name, "synthetic": synthetic, "years": list(s.columns),
+            "period": "quarter" if qoq is not None else "annual", "qoq": frame(qoq) if qoq is not None else None,
             "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
@@ -168,11 +202,11 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
 
 
 @app.post("/api/statements/excel")
-async def statements_excel(source: str = Form("ticker"), ticker: str = Form("GOOGL"), file: UploadFile | None = File(None)):
+async def statements_excel(source: str = Form("ticker"), ticker: str = Form("GOOGL"), period: str = Form("annual"),
+                           file: UploadFile | None = File(None)):
     try:
         fb = await file.read() if file else None
-        df, name, _ = _statements(source, ticker, fb, file.filename if file else "")
-        res = E.analyse(df, name=name)
+        res, name, _, qoq = _analyse(source, ticker, fb, file.filename if file else "", period)
     except Exception as e:                        # same clear message as the page, not a bare 500
         raise HTTPException(422, f"Engine stopped: {e}")
     buf = io.BytesIO()
