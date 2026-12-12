@@ -193,9 +193,9 @@
             <td>${F.n(x.correlation, 2)}</td><td>${F.n(x.beta, 2)}</td></tr>`).join("")}</table>
           <p class="note">A company can trade like more than its official label: GICS puts Alphabet and Meta in Communication Services and Amazon in Consumer Discretionary, yet all move with the tech giants (QQQ). A sector ETF that holds a lot of the stock itself scores higher partly for that reason.</p></div>
         <div class="panel"><div class="kicker" style="color:var(--dim)">Moves most like · ${m.compared} S&amp;P 500 companies compared in ${(m.searched || [m.sector]).join(", ")}</div>
-          <table class="tbl" style="margin-top:10px"><tr><th>Company</th><th style="text-align:left">Industry</th><th>Correlation</th><th>Beta</th></tr>
+          <table class="tbl" style="margin-top:10px"><tr><th>Company</th><th style="text-align:left">Industry</th><th>Correlation</th></tr>
           ${m.twins.map(w => `<tr><td><b>${w.ticker}</b> · ${w.name}</td><td style="text-align:left;font-family:var(--sans)">${w.industry}${w.same_industry ? " · <span class='up'>same industry</span>" : w.sector !== m.sector ? ` · <span style="color:var(--dim)">${w.sector}</span>` : ""}</td>
-            <td>${F.n(w.correlation, 2)}</td><td>${F.n(w.beta, 2)}</td></tr>`).join("")}</table>
+            <td>${F.n(w.correlation, 2)}</td></tr>`).join("")}</table>
           <p class="note">Correlation of daily returns, ${s.from} to ${s.to}: 1 = always move together, 0 = unrelated. Above 0.6 is a close twin.</p></div></div>`;
       const b = UI.$("#twinpeers");
       if (b) { b.disabled = false; b.onclick = () => { S.peers = m.twins.slice(0, 4).map(w => w.ticker).join(","); const pe = UI.$("#pe"); if (pe) pe.value = S.peers; run(true); }; }
