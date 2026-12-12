@@ -20,7 +20,7 @@ for d in ("01_research_terminal", "02_statement_engine", "03_fpa_engine"):
 sys.path.insert(0, ROOT)
 
 import terminal as T                       # noqa: E402
-from excel_report import valuation_workbook  # noqa: E402
+from excel_report import valuation_workbook, bank_workbook  # noqa: E402
 import engine as E                         # noqa: E402
 import yf_loader                           # noqa: E402
 import sec_loader                          # noqa: E402
@@ -67,7 +67,7 @@ def frame(df, fmt=None):
 
 
 # =========================================================== Equity Research Terminal
-def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta):
+def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr=0.0):
     if offline:
         c, pe = T.synthetic_company(), T.synthetic_peers()
     else:
@@ -82,8 +82,12 @@ def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta):
     path = [max(g0 - fade * i, 0.0) for i in range(5)]
     with LOCK:
         T.RF, T.ERP, T.G_TERM = rf, erp, g
-        a = T.analyse(c, pe, growth_path=path)
-        tear = T.tear_sheet(c, a, path=False)   # no disk write: hosts are read-only
+        if c.get("kind") == "bank":                # banks, insurers, lenders: book value + ROE, not cash flow
+            a = T.analyse_bank(c, pe, growth_path=path, roe_lr=roe_lr)
+            tear = T.tear_sheet_bank(c, a)
+        else:
+            a = T.analyse(c, pe, growth_path=path)
+            tear = T.tear_sheet(c, a, path=False)   # no disk write: hosts are read-only
         assumptions = {k: {"value": v, "source": s} for k, (v, s) in T.assumptions().items()}
     return c, pe, a, warns, tear, assumptions, path
 
@@ -129,11 +133,11 @@ def _peers(tk, peers, offline):
 @app.get("/api/equity")
 def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
            erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
-           beta: float = 0.0):
+           beta: float = 0.0, roe_lr: float = 0.0):
     tk = ticker.strip().upper()
     pl = _peers(tk, peers, offline)
     try:
-        c, pe, a, warns, tear, assumptions, path = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta)
+        c, pe, a, warns, tear, assumptions, path = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr)
     except Exception as e:
         raise HTTPException(422, f"Could not value {tk}: {e}")
     o = c["ohlc"].dropna()
@@ -156,20 +160,24 @@ def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: fl
         "sens": frame(a["sens"]), "scenarios": a["scenarios"], "implied_growth": num(a["implied_growth"]),
         "comps": frame(a["comps"]), "implied": {k: num(v) for k, v in a["implied"].items()},
         "ratios": {k: num(v) for k, v in a["ratios"].items()}, "tear_sheet": tear, "peers": list(pl),
+        "kind": a.get("kind", "company"), "industry": c.get("industry", ""),
+        "bank": {"roe": num(a.get("roe")), "roe_lr": num(a.get("roe_lr")), "roe_lr_default": num(a.get("roe_lr_default")),
+                 "implied_roe": num(a.get("implied_roe")), "book_value": num(a.get("book_value")),
+                 "roe_path": [float(x) for x in a["dcf"].get("roe_path", [])]} if a.get("kind") == "bank" else None,
     }
 
 
 @app.get("/api/equity/excel")
 def equity_excel(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
                  erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
-                 beta: float = 0.0):
+                 beta: float = 0.0, roe_lr: float = 0.0):
     tk = ticker.strip().upper()
     pl = _peers(tk, peers, offline)
-    c, pe, a, *_ = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta)
+    c, pe, a, *_ = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr)
     buf = io.BytesIO()
     with LOCK:
         T.RF, T.ERP, T.G_TERM = rf, erp, g
-        valuation_workbook(c, pe, a, buf)
+        (bank_workbook if a.get("kind") == "bank" else valuation_workbook)(c, pe, a, buf)
     return Response(buf.getvalue(), media_type=XLSX,
                     headers={"Content-Disposition": f'attachment; filename="{c["ticker"]}_valuation.xlsx"'})
 

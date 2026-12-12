@@ -217,6 +217,42 @@ EXTRA = [
                    insight="Report P10 / P50 / P90: 'there's a 10% chance profit is below X'. The answer depends on the "
                            "spreads you assume — state them."),
          tags=["Risk", "Simulation"]),
+    # ------------------------------------------------------------ Bank valuation (Equity page, financial companies)
+    dict(id="excess-return-model", project="equity", title="Excess-Return Model (banks)",
+         subtitle="How banks and insurers are valued instead of a DCF",
+         html=card(body="A bank's deposits and borrowings are its raw material, not financing, so free cash flow and EBITDA "
+                        "say little. Instead start from book value (shareholders' equity) and add the value of every future "
+                        "year's profit above what shareholders require.",
+                   formula_label="Value", formula="Value = Book value + Σ (ROE − Ke) × Book value ÷ (1 + Ke)ᵗ",
+                   vars_=(("ROE", "return on equity: net income ÷ book value"), ("Ke", "cost of equity from CAPM")),
+                   insight="A bank earning exactly its cost of equity is worth exactly its book value (P/B = 1). "
+                           "Above it, it trades above book; below it, below book.",
+                   example_label="Worked example",
+                   steps=("Book value $100, ROE 15%, Ke 10%: excess profit $5 in year 1.",
+                          "If that lasted forever with no growth: $5 ÷ 10% = $50 extra, so value ≈ $150 (P/B 1.5).",
+                          "Divit fades ROE in a straight line to the long-run ROE by year 5 (default: half of today's edge "
+                          "lasts), because high returns attract competition.")),
+         tags=["Valuation", "Banks"]),
+    dict(id="price-to-book", project="equity", title="Price-to-Book (P/B)",
+         subtitle="The main multiple for banks",
+         html=card(body="Market value divided by book value (shareholders' equity). For banks, assets and liabilities are "
+                        "mostly loans and deposits carried near their real value, so book value is a meaningful anchor.",
+                   formula_label="Formula", formula="P/B = Market cap ÷ Book value = Price ÷ Book value per share",
+                   insight="Justified P/B = (ROE − g) ÷ (Ke − g). A high P/B is only cheap or dear relative to the ROE behind it."),
+         tags=["Multiples", "Banks"]),
+    dict(id="return-on-equity", project="equity", title="Return on Equity (ROE)",
+         subtitle="Profit per dollar of shareholders' money",
+         html=card(formula_label="Formula", formula="ROE = Net income to common ÷ Common equity",
+                   body="The single most important number for a bank's value: compare it with the cost of equity. "
+                        "'Price implies ROE' on the Equity page is the lasting ROE today's price needs to be fair.",
+                   insight="ROE can be pushed up by leverage. For banks, check the equity-to-assets ratio on the Statements page."),
+         tags=["Ratios", "Banks"]),
+    dict(id="book-value", project="equity", title="Book Value",
+         subtitle="What shareholders own on paper",
+         html=card(body="Total assets minus total liabilities, as reported on the balance sheet. Divit uses common equity "
+                        "(preferred stock left out). For banks it grows as profits are kept rather than paid out.",
+                   formula_label="Formula", formula="Book value = Assets − Liabilities (− preferred equity)"),
+         tags=["Banks", "Balance sheet"]),
     dict(id="break-even", project="fpa", title="Break-Even Month",
          subtitle="When does the business start making money?",
          html=card(body="The first month operating profit (EBIT) turns positive. With fixed costs of $28K a month, you need "

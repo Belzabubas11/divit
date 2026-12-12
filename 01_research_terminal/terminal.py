@@ -12,7 +12,8 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from valuation import (capm, wacc, dcf, sensitivity, comps_table,  # noqa: E402
-                       implied_price_from_comps, key_ratios, reverse_dcf)
+                       implied_price_from_comps, key_ratios, reverse_dcf,
+                       excess_return, reverse_roe, bank_comps_table, bank_implied)
 
 # ---------- Assumptions: every one has a source and a date ------------------
 RF, ERP, G_TERM = 0.043, 0.050, 0.025   # update RF from FRED DGS10; ERP from Damodaran; both are assumptions
@@ -58,7 +59,19 @@ def fetch_live(ticker):
         c = n.get("content", n) if isinstance(n, dict) else {}
         news.append(c.get("title", "") if isinstance(c, dict) else "")
     shares = info.get("sharesOutstanding") or row(bs, "Ordinary Shares Number", "Share Issued")
-    return {"name": info.get("shortName", ticker), "ticker": ticker, "hist": hist, "ohlc": ohlc,
+    mcap = info.get("marketCap")       # ADRs (TSM, BABA...): one ADR can be several shares; trust Yahoo's market cap
+    if mcap and shares and abs(float(hist.iloc[-1]) * shares / mcap - 1) > 0.2:
+        shares = mcap / float(hist.iloc[-1])
+    ebitda, fcf0 = row(inc, "EBITDA", "Normalized EBITDA"), row(cf, "Free Cash Flow")
+    sector, industry = info.get("sector") or "", info.get("industry") or ""
+    # banks, insurers and lenders: valued on book value and ROE, not cash flow (see analyse_bank)
+    is_bank = sector == "Financial Services" and (
+        any(k in industry for k in ("Bank", "Insurance", "Mortgage")) or not np.isfinite(ebitda)
+        or not np.isfinite(fcf0) or fcf0 <= 0)
+    return _to_price_ccy({"kind": "bank" if is_bank else "company", "sector": sector, "industry": industry,
+            "common_equity": row(bs, "Common Stock Equity", "Stockholders Equity"),
+            "ni_common": row(inc, "Net Income Common Stockholders", "Net Income"),
+            "dividend": float(info.get("dividendRate") or 0.0),"name": info.get("shortName", ticker), "ticker": ticker, "hist": hist, "ohlc": ohlc,
             "price": float(hist.iloc[-1]), "shares": float(shares),
             "beta": float(info.get("beta") or 1.0),
             "currency": info.get("currency", ""), "fin_currency": info.get("financialCurrency", ""),
@@ -70,13 +83,43 @@ def fetch_live(ticker):
             "fcf0": row(cf, "Free Cash Flow"),
             "fcf_hist": (cf.loc["Free Cash Flow"].dropna().astype(float).tolist() if "Free Cash Flow" in cf.index else []),
             "news": [x for x in news if x],
-            "source": f"yfinance, pulled {date.today().isoformat()}", "synthetic": False}
+            "source": f"yfinance, pulled {date.today().isoformat()}", "synthetic": False} | _fx_fix(info))
+
+
+FIN_KEYS = ("debt", "cash", "revenue", "ebitda", "net_income", "equity", "fcf0", "common_equity", "ni_common")
+
+
+def _fx_rate(src, dst):
+    """Price currency per 1 unit of reporting currency (e.g. CAD->USD), from Yahoo's FX quote."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    from yf_setup import yf as _yf
+    h = _yf().Ticker(f"{src}{dst}=X").history(period="5d")["Close"].dropna()
+    return float(h.iloc[-1]) if len(h) else np.nan
+
+
+def _fx_fix(info):
+    """Foreign filers (RY, TM, TSM...) quote the share price in USD but report in CAD/JPY/TWD.
+    Returns the FX rate; fetch_live then converts every statement figure into the price currency."""
+    cur, fin = info.get("currency") or "", info.get("financialCurrency") or ""
+    return {"fx": _fx_rate(fin, cur) if cur and fin and cur != fin else 1.0}
+
+
+def _to_price_ccy(d):
+    fx = d.get("fx", 1.0)
+    if fx != 1.0 and np.isfinite(fx):
+        for k in FIN_KEYS:
+            if isinstance(d.get(k), float):
+                d[k] = d[k] * fx
+        d["fcf_hist"] = [x * fx for x in d.get("fcf_hist", [])]
+        d["converted"] = f"Statements in {d['fin_currency']} converted to {d['currency']} at {fx:.4f}"
+        d["fin_currency"] = d["currency"]
+    return d
 
 
 def live_peers(tickers):
     rows = {t: fetch_live(t) for t in tickers}
     return pd.DataFrame({t: {k: d[k] for k in ("price", "shares", "debt", "cash", "ebitda",
-                                                  "net_income", "revenue")}
+                                                  "net_income", "revenue", "equity", "common_equity", "ni_common")}
                          for t, d in rows.items()}).T.astype(float)
 
 
@@ -112,6 +155,14 @@ def synthetic_peers():
 
 def check_inputs(c):
     """Fail loudly instead of valuing garbage."""
+    if c.get("kind") == "bank":
+        need = ["price", "shares", "net_income", "equity"]
+        bad = [k for k in need if c.get(k) is None or not np.isfinite(c[k])]
+        if bad:
+            raise ValueError(f"{c.get('ticker')}: missing inputs {bad} - fill them from the annual report")
+        if c["equity"] <= 0:
+            raise ValueError(f"{c.get('ticker')}: book value is negative; a book-value model is meaningless here")
+        return []
     need = ["price", "shares", "debt", "cash", "revenue", "ebitda", "net_income", "equity", "fcf0"]
     bad = [k for k in need if c.get(k) is None or not np.isfinite(c[k])]
     if bad:
@@ -121,6 +172,8 @@ def check_inputs(c):
     warn = []
     if c.get("currency") and c.get("fin_currency") and c["currency"] != c["fin_currency"]:
         warn.append(f"Price in {c['currency']} but financials in {c['fin_currency']}: convert before trusting ratios")
+    if c.get("converted"):
+        warn.append(c["converted"])
     return warn
 
 
@@ -145,6 +198,60 @@ def analyse(c, peers, growth_path=SCENARIO_PATHS["Base"]):
         implied_g = np.nan
     return {"wacc": w, "ke": ke, "dcf": d, "comps": comps, "implied": implied, "ratios": ratios,
             "sens": sens, "scenarios": scen, "implied_growth": implied_g, "growth_path": list(growth_path)}
+
+
+def default_roe_lr(roe, ke):
+    """Long-run ROE: half of today's edge over the cost of equity lasts (profitability mean-reverts);
+    a company earning less than its cost of equity recovers to it (no value destroyed forever)."""
+    return ke + (roe - ke) / 2 if roe > ke else ke
+
+
+def analyse_bank(c, peers, growth_path=SCENARIO_PATHS["Base"], roe_lr=0.0):
+    """Banks / insurers / lenders: excess-return model on common equity, cost of equity from CAPM (no WACC:
+    deposits and borrowings are the raw material), peer P/E and P/B, and the ROE the price implies."""
+    ke = capm(RF, c["beta"], ERP)
+    bv = c["common_equity"] if np.isfinite(c.get("common_equity", np.nan)) and c["common_equity"] > 0 else c["equity"]
+    ni = c["ni_common"] if np.isfinite(c.get("ni_common", np.nan)) else c["net_income"]
+    roe = ni / bv
+    lr = roe_lr if roe_lr and roe_lr > 0 else default_roe_lr(roe, ke)
+    d = excess_return(bv, roe, growth_path, ke, G_TERM, c["shares"], lr)
+    comps = bank_comps_table(peers)
+    implied = bank_implied(c, comps, ni, bv)
+    mc = c["price"] * c["shares"]
+    ratios = {"Market cap": mc, "P/E": mc / ni if ni > 0 else np.nan, "P/B": mc / bv, "ROE": roe,
+              "Book value / share": bv / c["shares"], "Dividend yield": c.get("dividend", 0) / c["price"]}
+    kes, gs = [ke - .01, ke, ke + .01], [G_TERM - .005, G_TERM, G_TERM + .005]
+    sens = pd.DataFrame([[excess_return(bv, roe, growth_path, k, x, c["shares"], lr)["value_per_share"] for x in gs]
+                         for k in kes], index=[f"{k:.1%}" for k in kes], columns=[f"{x:.1%}" for x in gs])
+    scen = {k: excess_return(bv, roe, p, ke, G_TERM, c["shares"], lr)["value_per_share"] for k, p in SCENARIO_PATHS.items()}
+    return {"kind": "bank", "wacc": ke, "ke": ke, "dcf": d, "comps": comps, "implied": implied, "ratios": ratios,
+            "sens": sens, "scenarios": scen, "implied_growth": np.nan, "roe": roe, "book_value": bv, "roe_lr": lr,
+            "roe_lr_default": default_roe_lr(roe, ke),
+            "implied_roe": reverse_roe(c["price"], bv, growth_path, ke, G_TERM, c["shares"]),
+            "growth_path": list(growth_path)}
+
+
+def tear_sheet_bank(c, a):
+    d, r = a["dcf"], a["ratios"]
+    up = d["value_per_share"] / c["price"] - 1
+    sc = a["scenarios"]
+    lines = [f"# {c['name']}: research summary", "", f"*Data: {c['source']}*", "",
+             f"- Valued as a financial company ({c.get('industry') or 'bank'}): on book value and the return it earns on it, "
+             f"not on cash flow (deposits and borrowings are its raw material).",
+             f"- Price {c['price']:.2f}; excess-return value {d['value_per_share']:.2f} ({up:+.0%}); "
+             f"cost of equity {a['ke']:.2%}, terminal growth {G_TERM:.1%}.",
+             f"- ROE {a['roe']:.1%} today vs cost of equity {a['ke']:.1%}: "
+             + ("it earns more than shareholders require." if a["roe"] > a["ke"] else "it earns less than shareholders require.")
+             + f" The model moves ROE to {a['roe_lr']:.1%} by year 5 and keeps it there (profitability tends to revert to average).",
+             f"- Today's price implies a lasting ROE of {a['implied_roe']:.1%}." if np.isfinite(a["implied_roe"]) else "",
+             f"- Bear / base / bull: {sc['Bear']:.2f} / {sc['Base']:.2f} / {sc['Bull']:.2f}.",
+             f"- Peer multiples: {a['implied'].min():.2f} to {a['implied'].max():.2f} per share.",
+             f"- P/E {r['P/E']:.1f}, P/B {r['P/B']:.2f}, book value {r['Book value / share']:.2f} a share, "
+             f"dividend yield {r['Dividend yield']:.1%}.",
+             "", "## Assumptions"] + \
+            [f"- {k}: {v:.2%} ({src})" for k, (v, src) in assumptions().items() if k not in ("Tax rate", "Pre-tax cost of debt")] + \
+            ["", "## Headlines"] + [f"- {n}" for n in c["news"]] + ["", "*Educational, not investment advice.*"]
+    return "\n".join(x for x in lines if x is not None)
 
 
 # ---------- 3. Charts (dark terminal style) -----------------------------------

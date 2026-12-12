@@ -59,7 +59,8 @@ def listing():
     for r in d["data"]:
         r = dict(zip(f, r))
         s = (r["ticker"] or "").strip().upper()
-        if r["exchange"] not in ("Nasdaq", "NYSE") or not s or set(s) & set("^/ ") or BAD.search(r["name"] or ""):
+        if r["exchange"] not in ("Nasdaq", "NYSE") or not s or set(s) & set("^/ ") or BAD.search(r["name"] or "") \
+                or re.search(r"[-.](P[A-Z]?|WS?|UN?|RT?)$", s):     # preferreds (WFC-PC), warrants, units, rights
             continue
         if s in seen:
             continue

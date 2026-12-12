@@ -99,3 +99,63 @@ def key_ratios(price, shares, debt, cash, revenue, ebitda, net_income, equity):
             "EV/EBITDA": ev / ebitda, "EV/Sales": ev / revenue,
             "EBITDA margin": ebitda / revenue, "Net margin": net_income / revenue,
             "ROE": net_income / equity, "Net debt/EBITDA": (debt - cash) / ebitda}
+
+
+# ---------- 5. Banks and other lenders: excess-return model + book multiples ----------
+# EBITDA and free cash flow mean little for a bank (deposits are its raw material, not financing), so banks are
+# valued on book value and the return they earn on it (the standard "residual income" / excess-return model).
+def excess_return(bv0, roe, growth_path, ke, g, shares, roe_lr=None):
+    """Value = book value today + PV of (ROE - cost of equity) x book value, 5 years + terminal.
+    ROE moves in a straight line from today's to the long-run ROE (roe_lr) by year 5 and stays there.
+    Book value grows by growth_path, then by g forever. Same dict keys as dcf() so the page can share code."""
+    if ke <= g:
+        raise ValueError("Cost of equity must exceed terminal growth, or the terminal value explodes")
+    gp = np.asarray(growth_path, dtype=float)
+    bv_start = bv0 * np.concatenate([[1.0], np.cumprod(1 + gp)[:-1]])    # book value at the start of each year
+    lr = roe if roe_lr is None else roe_lr
+    roes = np.linspace(roe, lr, len(gp))
+    er = (roes - ke) * bv_start                                            # profit above the shareholders' required return
+    t = np.arange(1, len(gp) + 1)
+    disc = (1 + ke) ** t
+    pv = er / disc
+    bv5 = bv0 * np.prod(1 + gp)
+    tv = (lr - ke) * bv5 / (ke - g)
+    pv_tv = tv / disc[-1]
+    equity = bv0 + pv.sum() + pv_tv
+    return {"fcf": er, "pv_fcf": pv, "discount_factor": 1 / disc, "terminal_value": tv, "pv_terminal": pv_tv,
+            "enterprise_value": equity, "equity_value": equity, "value_per_share": equity / shares,
+            "tv_share_of_ev": pv_tv / equity if equity else np.nan, "book_value": bv0, "book_start": bv_start,
+            "roe_path": roes}
+
+
+def reverse_roe(price, bv0, growth_path, ke, g, shares):
+    """The ROE today's price implies (value rises with ROE: bisection on [-50%, +100%])."""
+    f = lambda r: excess_return(bv0, r, growth_path, ke, g, shares)["value_per_share"] - price
+    lo, hi = -0.5, 1.0
+    if f(lo) * f(hi) > 0:
+        return np.nan
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        if (f(mid) < 0) == (f(lo) < 0):
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def bank_comps_table(peers: pd.DataFrame) -> pd.DataFrame:
+    p = peers.copy()
+    eq = p["common_equity"].where(p["common_equity"] > 0, p.equity) if "common_equity" in p else p.equity
+    ni = p["ni_common"].fillna(p.net_income) if "ni_common" in p else p.net_income
+    p["mkt_cap"] = p.price * p.shares
+    p["P/E"] = p.mkt_cap / ni
+    p["P/B"] = p.mkt_cap / eq
+    p["ROE"] = ni / eq
+    return p[["mkt_cap", "P/E", "P/B", "ROE"]]
+
+
+def bank_implied(target: dict, table: pd.DataFrame, ni, bv) -> pd.Series:
+    """Peer MEDIAN P/E and P/B (loss-makers and negative book left out) applied to the target."""
+    pe = table["P/E"][table["P/E"] > 0].median()
+    pb = table["P/B"][table["P/B"] > 0].median()
+    return pd.Series({"P/E": pe * ni / target["shares"] if ni > 0 else np.nan, "P/B": pb * bv / target["shares"]})
