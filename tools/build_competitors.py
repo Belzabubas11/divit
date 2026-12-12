@@ -25,6 +25,15 @@ from yf_setup import yf  # noqa: E402
 CACHE = os.path.join(ROOT, ".cache", "profiles.json")
 MIN_CAP = 50e6
 W_SAME_INDUSTRY, W_SAME_SECTOR, W_SIZE = 0.20, 0.03, 0.10   # tuned on the known-rival check
+MAX_SIZE_RATIO = 30          # peers more than 30x bigger or smaller drop to the back: a $4T and a $200M company
+                             # are not comparable for valuation, even in the same industry
+
+
+def _name_key(n):
+    """'Fox Corporation - Class A' and 'Fox Corp Class B' -> 'fox': one entry per company."""
+    n = re.sub(r"\b(class|series)\s+[a-z0-9]\b|\b(inc|corp|corporation|co|company|ltd|plc|holdings?|group|the|"
+               r"sa|nv|ag|se|lp|llc|limited)\b|[^a-z0-9 ]", " ", (n or "").lower())
+    return " ".join(n.split())
 BAD = re.compile(r"\b(warrants?|units?|rights?|preferred|notes due|debentures|subordinated|"
                  r"depositary shares, each representing)\b", re.I)
 STOP = set("""a an the and or of in on at to for from by with as is are was were be been its it their this that these those
@@ -117,6 +126,7 @@ def rank_all(U, P, top=5):
     logc = np.log(np.array([u["cap"] for u in U]))
     X = similarity([P[t]["d"] for t in T])
     has = np.array([bool(P[t]["d"]) for t in T])
+    keys = [_name_key(P[t]["n"]) or t for t in T]
     out = {}
     for a in range(0, len(T), 500):                    # in blocks: the full matrix would be 4,000 x 4,000
         S = X[a:a + 500] @ X.T
@@ -125,12 +135,18 @@ def rank_all(U, P, top=5):
             sc = cos + W_SAME_INDUSTRY * (ind == ind[i]) * (ind[i] != "") + W_SAME_SECTOR * (sec == sec[i])
             sc += W_SIZE * (1 - np.clip(np.abs(logc - logc[i]) / math.log(100), 0, 1))
             sc[~has] -= 1                                  # no description: only by label and size, ranked last
+            sc[np.abs(logc - logc[i]) > math.log(MAX_SIZE_RATIO)] -= 0.5
             sc[i] = -9
             sc[cos > 0.97] = -9                            # identical description = another share class (GOOG/GOOGL)
-            picks = []
-            for j in np.argsort(-sc)[:top]:
+            picks, seen = [], {keys[i]}
+            for j in np.argsort(-sc)[:top * 4]:
+                if keys[j] in seen:                        # one share class per company (FOX / FOXA)
+                    continue
+                seen.add(keys[j])
                 why = "same industry" if ind[j] == ind[i] and ind[i] else "similar business"
                 picks.append([T[j], why, round(float(cos[j]), 2)])
+                if len(picks) == top:
+                    break
             out[T[i]] = picks
     return out
 
