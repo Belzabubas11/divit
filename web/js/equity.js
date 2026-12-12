@@ -40,7 +40,7 @@
         </div>
         <div class="kicker" style="margin:18px 0 8px;color:var(--dim)">Top 5 competitors · used for the peer multiples · edit any row</div>
         <div id="comp"></div>
-        <p class="note" style="margin:8px 0 0">Ranked automatically: same industry first, then same sector (or the tech-giants group), then how closely the share prices move together.</p>
+        <p class="note" style="margin:8px 0 0">Ranked from every NASDAQ and NYSE company worth $50M+: closest business description first, plus same industry and similar size.</p>
       </div></section>
       <div id="eq"></div>${UI.disclaimer}`;
     const go = () => research(UI.$("#tk").value.trim().toUpperCase() || "GOOGL");
@@ -56,7 +56,7 @@
     box.innerHTML = rows.map((c, i) => `<div style="display:grid;grid-template-columns:28px 120px 1fr;gap:12px;align-items:center;padding:5px 0;border-top:1px solid rgba(245,233,218,.07)">
         <b class="mono" style="color:var(--caramel);text-align:right">${i + 1}</b>
         <input class="input mono cp" data-i="${i}" value="${loading ? "…" : c.ticker}" style="padding:6px 10px" ${loading ? "disabled" : ""}>
-        <span class="note" style="margin:0">${loading ? "ranking…" : c.name ? `${c.name} · ${c.why} · moves ${F.n(c.correlation, 2)}` : ""}</span></div>`).join("");
+        <span class="note" style="margin:0">${loading ? "ranking…" : c.name ? `${c.name} · ${c.industry || c.why}${c.cap ? " · " + F.big(c.cap) : ""}${c.exchange ? " · " + c.exchange : ""}` : ""}</span></div>`).join("");
     UI.$$(".cp", box).forEach(inp => inp.addEventListener("keydown", e => e.key === "Enter" && research(S.ticker, true)));
   }
 
@@ -69,7 +69,7 @@
     } else {                                      // new company: rank its competitors first
       drawComp(true);
       out.innerHTML = UI.loading(`Ranking ${t}'s closest competitors`);
-      try { comp = (await getMoves(t)).competitors || []; }
+      try { comp = (await UI.api("/api/equity/competitors?ticker=" + encodeURIComponent(t))).competitors || []; }
       catch (e) { comp = []; }
       if (my !== req) return;
       compFor = t; drawComp();
@@ -87,6 +87,9 @@
       const d = await UI.api("/api/equity?" + qs());
       if (my !== req) return;
       last = d; if (dataBeta == null) dataBeta = d.beta;
+      if (!comp.length && d.peers && d.peers.length) {      // the server picked the competitors: show them in the rows
+        comp = d.peers.map(x => ({ ticker: x })); S.peers = d.peers.join(","); compFor = d.ticker; drawComp();
+      }
       if (full || !UI.$("#studio")) paint(out, d); else update(d);
     } catch (e) { if (my === req) out.innerHTML = UI.err(e); }
   }

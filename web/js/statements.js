@@ -15,13 +15,6 @@
 
   function render(root) {
     root.innerHTML = `
-      <section class="blk">${UI.explain("A health check for any company's accounts",
-        "Annual reports are long; the warning signs hide in how numbers move together. This engine reads the " +
-        UI.lib("the-income-statement", "income statement") + ", " + UI.lib("the-balance-sheet", "balance sheet") + " and " + UI.lib("the-cash-flow-statement", "cash flow statement") +
-        ", computes 13 ratios, scores the company with " + UI.lib("piotroski-f", "Piotroski F") + " and " + UI.lib("altman-z", "Altman Z") +
-        ", and writes a sentence every time one of its " + UI.lib("red-flag-rules", "red-flag rules") + " fires.",
-        ["Pick a ticker, upload a file, or use a sample", "It checks the data: rows present, " + UI.lib("balance-check", "sheet balances"),
-          "Ratios, trends and scores across years", "Red flags + analyst note + Excel report"])}</section>
       <section class="blk"><div class="panel glow">
         <div style="display:flex;gap:14px;align-items:end;flex-wrap:wrap">
           <div class="field"><label>Data source</label><div id="src"></div></div>

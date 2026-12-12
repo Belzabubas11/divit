@@ -97,14 +97,40 @@ def equity_moves(ticker: str = "GOOGL"):
         raise HTTPException(422, f"Could not measure price moves: {e}")
 
 
+def _competitors(t):
+    """Top-5 competitors: prebuilt list for every NASDAQ/NYSE stock; other tickers fall back to the price-based ranking."""
+    hit = market_stats.competitors(t)
+    if hit:
+        return hit
+    m = cached(("moves", t), lambda: market_stats.analyse(t, rf=T.RF))
+    return {"competitors": m["competitors"], "universe": None, "fallback": True}
+
+
+@app.get("/api/equity/competitors")
+def equity_competitors(ticker: str = "GOOGL"):
+    try:
+        return _competitors(ticker.strip().upper())
+    except Exception as e:
+        raise HTTPException(422, f"Could not rank competitors: {e}")
+
+
+def _peers(tk, peers, offline):
+    """The peers as given, or (fewer than two given) the company's top-5 competitors, found automatically."""
+    pl = tuple(p.strip().upper() for p in peers.split(",") if p.strip() and p.strip().upper() != tk)
+    if offline or len(pl) >= 2:
+        return pl
+    try:
+        return tuple(c["ticker"] for c in _competitors(tk)["competitors"])
+    except Exception as e:
+        raise HTTPException(422, f"Could not find competitors for {tk}: {e}")
+
+
 @app.get("/api/equity")
-def equity(ticker: str = "GOOGL", peers: str = "MSFT,META,AMZN", offline: bool = False, rf: float = 0.043,
+def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
            erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
            beta: float = 0.0):
     tk = ticker.strip().upper()
-    pl = tuple(p.strip().upper() for p in peers.split(",") if p.strip())
-    if not offline and len(pl) < 2:
-        raise HTTPException(400, "Give at least two peers, e.g. PEP, KDP, MNST")
+    pl = _peers(tk, peers, offline)
     try:
         c, pe, a, warns, tear, assumptions, path = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta)
     except Exception as e:
@@ -128,16 +154,16 @@ def equity(ticker: str = "GOOGL", peers: str = "MSFT,META,AMZN", offline: bool =
         "upside": d["value_per_share"] / c["price"] - 1,
         "sens": frame(a["sens"]), "scenarios": a["scenarios"], "implied_growth": num(a["implied_growth"]),
         "comps": frame(a["comps"]), "implied": {k: num(v) for k, v in a["implied"].items()},
-        "ratios": {k: num(v) for k, v in a["ratios"].items()}, "tear_sheet": tear,
+        "ratios": {k: num(v) for k, v in a["ratios"].items()}, "tear_sheet": tear, "peers": list(pl),
     }
 
 
 @app.get("/api/equity/excel")
-def equity_excel(ticker: str = "GOOGL", peers: str = "MSFT,META,AMZN", offline: bool = False, rf: float = 0.043,
+def equity_excel(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
                  erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
                  beta: float = 0.0):
     tk = ticker.strip().upper()
-    pl = tuple(p.strip().upper() for p in peers.split(",") if p.strip())
+    pl = _peers(tk, peers, offline)
     c, pe, a, *_ = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta)
     buf = io.BytesIO()
     with LOCK:

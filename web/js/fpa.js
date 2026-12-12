@@ -16,25 +16,6 @@
 
   function render(root) {
     root.innerHTML = `
-      <section class="blk">
-        <div class="panel glow fade-in" style="padding:26px 28px">
-          <div class="explain">
-            <div><div class="kicker">What is FP&A? — plain words</div>
-              <h3>The finance team that plans the company's money</h3>
-              <p><b style="color:var(--cream)">F</b>inancial <b style="color:var(--cream)">P</b>lanning & <b style="color:var(--cream)">A</b>nalysis. Every year they write a budget: what we expect to earn and spend, month by month.
-              Every month they compare it with what really happened and explain the gaps, so managers can act.
-              This engine does that job for a small subscription business (think a software or membership company).</p>
-              <p style="margin-top:10px">${UI.lib("what-is-fpa", "Read the full explanation →")}</p></div>
-            <div class="steps">
-              <div class="step"><b>1 · LEVERS</b><span>You set 7 business levers: customers, growth, ${UI.lib("churn-stress-testing", "churn")}, ${UI.lib("arpu", "price")}, costs.</span></div>
-              <div class="step"><b>2 · PLAN</b><span>It turns them into a 12-month profit & loss plan (${UI.lib("driver-based-forecast", "driver-based")}).</span></div>
-              <div class="step"><b>3 · STRESS</b><span>A bad, normal and good year side by side (${UI.lib("scenarios", "scenarios")}).</span></div>
-              <div class="step"><b>4 · WHAT MATTERS</b><span>Which lever moves profit most (${UI.lib("tornado", "tornado")}) and the odds of a loss (${UI.lib("monte-carlo", "Monte Carlo")}).</span></div>
-              <div class="step"><b>5 · CHECK</b><span>Plan vs actual: flags only the lines that missed (${UI.lib("variance-analysis", "variance")}).</span></div>
-            </div>
-          </div>
-        </div>
-      </section>
       <div id="fp">${UI.loading("Building the plan")}</div>${UI.disclaimer}`;
     run(true);
   }

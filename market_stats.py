@@ -27,6 +27,25 @@ STYLE_ETF = {"QQQ": ("Nasdaq-100 (tech giants)", ["Information Technology", "Com
 GIANTS = {"AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "AVGO", "TSLA", "NFLX"}
 
 
+_COMP = None
+
+
+def competitors(ticker):
+    """Top-5 competitors from data/competitors.json (tools/build_competitors.py: every NASDAQ/NYSE stock >= $50M,
+    ranked by business-description similarity + industry + size). None if the ticker is not in the file."""
+    global _COMP
+    if _COMP is None:
+        p = os.path.join(ROOT, "data", "competitors.json")
+        _COMP = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    peers = (_COMP.get("peers") or {}).get(ticker.strip().upper())
+    if not peers:
+        return None
+    meta = _COMP["meta"]
+    return {"competitors": [{"ticker": p, "name": meta[p][0], "exchange": meta[p][1], "cap": meta[p][2] * 1e6,
+                             "industry": meta[p][4], "why": why, "similarity": s} for p, why, s in peers],
+            "universe": len(meta), "built": _COMP.get("built"), "check": _COMP.get("check")}
+
+
 def universe():
     with open(os.path.join(ROOT, "data", "sp500.json"), encoding="utf-8") as f:
         return json.load(f)
