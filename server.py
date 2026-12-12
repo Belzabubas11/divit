@@ -23,6 +23,7 @@ import terminal as T                       # noqa: E402
 from excel_report import valuation_workbook  # noqa: E402
 import engine as E                         # noqa: E402
 import yf_loader                           # noqa: E402
+import sec_loader                          # noqa: E402
 import fpa as F                            # noqa: E402
 from excel_model import build_workbook     # noqa: E402
 
@@ -139,10 +140,47 @@ FLOWS = ["Revenue", "COGS", "Operating Income", "Interest Expense", "Net Income"
          "Operating Cash Flow", "Capex"]
 
 
+def _from_filings(t, quarterly):
+    """SEC 10-Q/10-K data first; Yahoo fills single blank cells and replaces it for non-SEC filers."""
+    why = None
+    try:
+        df = sec_loader.from_sec(t, quarterly)
+    except sec_loader.SecUnavailable as e:
+        df, why = None, str(e)
+    if df is not None and any(f["form"].startswith(("20-F", "40-F", "6-K")) for f in df.attrs.get("filings", [])):
+        df, why = None, "foreign filer (20-F), Yahoo keeps one currency"
+    if df is None or df.shape[1] < (4 if quarterly else 2):
+        y = yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)
+        y.attrs = {**y.attrs, "source": "Yahoo Finance", "filings": [],
+                   "notes": [f"Yahoo Finance used: {why or 'not an SEC 10-Q/10-K filer'}"] + list(y.attrs.get("notes", []))}
+        return y
+    if df.isna().any().any():
+        try:
+            y = yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)
+        except Exception:
+            y = None
+        if y is not None:
+            filled = {}
+            for r in df.index:
+                for c in df.columns:
+                    if pd.isna(df.loc[r, c]) and c in y.columns and r in y.index and pd.notna(y.loc[r, c]):
+                        df.loc[r, c] = y.loc[r, c]
+                        filled.setdefault(r, []).append(c)
+            df.attrs["notes"] = list(df.attrs.get("notes", [])) + [
+                f"{r} not in the filing data for {', '.join(cs)}: taken from Yahoo Finance" for r, cs in filled.items()]
+    out = sec_loader.clean(df)
+    if out.isna().any().any():          # still holes (e.g. a foreign 20-F filer): use Yahoo for the whole table
+        y = yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)
+        y.attrs = {**y.attrs, "source": "Yahoo Finance", "filings": [],
+                   "notes": ["Yahoo Finance used: the SEC filing data is incomplete for this company"] + list(y.attrs.get("notes", []))}
+        return y
+    return out
+
+
 def _statements(source, ticker, file_bytes, filename, quarterly=False):
     if source == "ticker":
         t = ticker.strip().upper()
-        return cached(("st", t, quarterly), lambda: yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)), t, False
+        return cached(("st", t, quarterly), lambda: _from_filings(t, quarterly)), t, False
     if source == "upload":
         if not file_bytes:
             raise ValueError("No file uploaded")
@@ -160,9 +198,12 @@ def _analyse(source, ticker, fb, filename, period):
     q = period == "quarter" and source == "ticker"
     df, name, synthetic = _statements(source, ticker, fb, filename, quarterly=q)
     notes = list(getattr(df, "attrs", {}).get("notes", []))
+    meta = {"data_source": df.attrs.get("source", "") if source == "ticker" else "",
+            "filings": df.attrs.get("filings", []) if source == "ticker" else []}
     if not q:
         res = E.analyse(df, name=name)
         res["data_notes"] = notes
+        res.update(meta)
         return res, name, synthetic, None
     df = E.validate(df)
     ann = df.copy()
@@ -182,6 +223,7 @@ def _analyse(source, ticker, fb, filename, period):
     res["cagr"] = {"Revenue": rev_yoy, "Net Income": res["yoy"].loc["Net Income"].iloc[-1]}
     res["narrative"] = E.narrative(name, res).replace("grew revenue at ", "grew revenue ", 1).replace(" a year,", " year on year,", 1)
     res["data_notes"] = notes
+    res.update(meta)
     return res, name, synthetic, qoq
 
 
@@ -195,7 +237,8 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
         raise HTTPException(422, f"Engine stopped: {e}")
     s = res["statements"]
     return {"name": name, "synthetic": synthetic, "years": list(s.columns),
-            "period": "quarter" if qoq is not None else "annual", "data_notes": res.get("data_notes", []), "qoq": frame(qoq) if qoq is not None else None,
+            "period": "quarter" if qoq is not None else "annual", "data_notes": res.get("data_notes", []),
+            "source": res.get("data_source", ""), "filings": res.get("filings", []), "qoq": frame(qoq) if qoq is not None else None,
             "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},

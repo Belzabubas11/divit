@@ -37,8 +37,8 @@
       el.innerHTML = `<div class="field" style="width:180px"><label>Ticker</label><input class="input mono" id="stk" value="${S.ticker}"></div>
         <div class="field"><label>Period</label><div id="per"></div></div>
         <span class="note" style="padding-bottom:12px">${S.period === "quarter"
-          ? "Yahoo Finance quarterly statements: the last 5 quarters, so the latest can be compared with the same quarter a year earlier"
-          : "Yahoo Finance annual statements, last 4 years"}</span>`;
+          ? "The last 8 quarters from the company's 10-Q / 10-K filings (SEC), so each recent quarter can be compared with the same quarter a year earlier"
+          : "The last 5 years from the company's 10-K filings (SEC)"} · non-US companies: Yahoo Finance</span>`;
       UI.$("#stk").addEventListener("keydown", e => e.key === "Enter" && run());
       UI.seg(UI.$("#per"), [["annual", "Annual"], ["quarter", "Quarterly"]], S.period, v => { S.period = v; srcInputs(); run(); });
     } else if (S.source === "upload") {
@@ -79,7 +79,7 @@
     out.innerHTML = `
       <section class="blk fade-in">
         <div class="blk-h"><h2>${d.name}</h2><span class="sub mono">${Q ? `latest quarter ${L} · ${yrs[0]} – ${L}` : `${yrs[0]} – ${L}`}</span>
-          <span class="right">${d.synthetic ? `<span class="chip syn">Synthetic data — invented</span>` : `<span class="chip">Live · Yahoo Finance · ${Q ? "quarterly" : "annual"}</span>`}</span></div>
+          <span class="right">${d.synthetic ? `<span class="chip syn">Synthetic data — invented</span>` : `<span class="chip">Live · ${(d.source || "Yahoo Finance").split(" · ")[0]} · ${Q ? "quarterly" : "annual"}</span>`}</span></div>
         <div class="grid g5">
           ${UI.tile(UI.lib("piotroski-f", "Piotroski F"), fz + "<span style='font-size:16px;color:var(--dim)'>/9</span>", fz >= 7 ? "strong" : fz <= 3 ? "weak" : "average", fz >= 7 ? "ok" : fz <= 3 ? "warn" : "")}
           ${UI.tile(UI.lib("altman-z", "Altman Z"), z == null ? "—" : z.toFixed(2), zone + " · book-equity version", z > 3 ? "ok" : z < 1.8 ? "warn" : "")}
@@ -94,6 +94,9 @@
         <div class="panel ${d.flags.length ? "" : "glow"}"><div class="kicker" style="color:var(--dim)">Analyst note</div>
           <p style="line-height:1.65;color:#ead9c6">${d.narrative}</p>
           ${d.flags.length ? d.flags.map(f => `<div class="flag">${f}</div>`).join("") : `<div class="okmsg">No rule fired. Still read the notes to the accounts.</div>`}
+          ${(d.filings || []).length ? `<p class="note">Source filings: ${d.filings.slice(-4).map(f => f.url
+              ? `<a href="${f.url}" target="_blank" rel="noopener">${f.period} · ${f.form}${f.derived ? " (Q4 = year − 9 months)" : ""}</a>`
+              : `${f.period} · ${f.form}`).join(" · ")}</p>` : ""}
           ${(d.data_notes || []).map(n => `<p class="note">ⓘ ${n}</p>`).join("")}
           ${d.balance.length ? `<div class="flag">Balance check: ${d.balance.join("; ")}</div>` : `<p class="note">✓ ${UI.lib("balance-check", "Balance check")}: assets = liabilities + equity in every year.</p>`}</div>
       </section>
