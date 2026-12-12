@@ -68,6 +68,9 @@ DEBT_TOTAL = ["LongTermDebt", "DebtLongtermAndShorttermCombinedAmount"]         
 DEBT_SHORT = ["ShortTermBorrowings", "CommercialPaper", "ShorttermBorrowings"]
 
 
+STATEMENT_FORMS = ("10-K", "10-Q", "20-F", "40-F", "10-KT", "10-QT")
+
+
 class SecUnavailable(Exception):
     """No SEC contact configured, or the SEC did not answer: the caller falls back to Yahoo."""
 
@@ -154,6 +157,8 @@ def _latest(points, duration):
     for f in points:
         if f.get("val") is None or ("start" in f) != duration:
             continue
+        if not str(f.get("form", "")).startswith(STATEMENT_FORMS):   # e.g. a proxy (DEF 14A) quoting it in thousands
+            continue
         key = (f["start"], f["end"]) if duration else f["end"]
         if key not in out or f.get("filed", "") > out[key].get("filed", ""):
             out[key] = f
@@ -230,8 +235,95 @@ def _contiguous(ends):
     return run
 
 
+# ------------------------------------------------------------------ banks
+BANK_FLOW = {
+    "Net Interest Income": ["InterestIncomeExpenseNet"],
+    "Noninterest Income": ["NoninterestIncome"],
+    "Revenue": ["RevenuesNetOfInterestExpense", "Revenues"],
+    "Interest Expense": ["InterestExpenseOperating", "InterestExpense"],
+    "Provision for Credit Losses": ["ProvisionForLoanLeaseAndOtherLosses", "ProvisionForCreditLosses",
+                                    "FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal",
+                                    "ProvisionForLoanAndLeaseLosses"],
+    "Noninterest Expense": ["NoninterestExpense"],
+    "Pre-tax Income": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                       "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"],
+    "Net Income": ["NetIncomeLoss", "ProfitLoss"],
+    "Operating Cash Flow": FLOW["Operating Cash Flow"],
+}
+BANK_STOCK = {
+    # total cash incl. deposits at the Fed and other banks ("cash and due from banks" alone is a small slice)
+    "Cash": ["CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "CashAndCashEquivalentsAtCarryingValue",
+             "CashAndDueFromBanks"],
+    "Loans": ["FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
+              "LoansAndLeasesReceivableNetReportedAmount"],
+    "Deposits": ["Deposits"],
+    "Total Assets": ["Assets"],
+    "Equity": STOCK["Equity"],
+    "Retained Earnings": STOCK["Retained Earnings"],
+}
+
+
+def is_bank(facts):
+    """A deposit-taking lender: reports deposits and net interest income in the last two years."""
+    g = facts.get("facts", {}).get("us-gaap", {})
+    recent = lambda t: t in g and max((p["end"] for p in g[t]["units"].get("USD", [])), default="") >= str(date.today().year - 2)
+    return recent("Deposits") and recent("InterestIncomeExpenseNet")
+
+
+def bank_from_facts(facts, cik=None, quarterly=False):
+    ccy = _currency(facts)
+    i = 0 if quarterly else 1
+    fl = {k: _series(facts, t, ccy, "flow")[i] for k, t in BANK_FLOW.items()}
+    st = {k: _series(facts, t, ccy, "stock") for k, t in BANK_STOCK.items()}
+    sh = _series(facts, SHARES, ccy, "flow", additive=False)
+    liab, nci = _series(facts, LIABILITIES, ccy, "stock"), _series(facts, NCI, ccy, "stock")
+    nii = fl["Net Interest Income"]
+    ends = _contiguous(nii)[-N_QUARTERS:] if quarterly else sorted(nii)[-N_YEARS:]
+    if not ends:
+        return None
+    cols = {}
+    for e in ends:
+        c = {k: _val(fl[k], e) for k in BANK_FLOW}
+        if not np.isnan(c["Noninterest Income"]):        # net revenue = net interest income + fees and other income
+            c["Revenue"] = c["Net Interest Income"] + c["Noninterest Income"]
+        elif not np.isnan(c["Revenue"]):
+            c["Noninterest Income"] = c["Revenue"] - c["Net Interest Income"]
+        for k in BANK_STOCK:
+            c[k] = _at(st[k], e)
+        lv = _at(liab, e)
+        c["Total Liabilities"] = (lv + (0.0 if np.isnan(_at(nci, e)) else _at(nci, e))) if not np.isnan(lv) else \
+            c["Total Assets"] - c["Equity"]
+        c["Shares"] = _val(sh[i], e)
+        if np.isnan(c["Shares"]) and quarterly:
+            c["Shares"] = _val(sh[1], e)
+        c["Interest Expense"] = abs(c["Interest Expense"]) if not np.isnan(c["Interest Expense"]) else np.nan
+        cols[e] = c
+    import bank as B
+    out = pd.DataFrame(cols).reindex(B.REQUIRED)
+    lab = quarter_label if quarterly else (lambda e: f"FY{_d(e).year}")
+    notes = ["Bank: analysed with bank ratios (net interest income, efficiency, capital, credit cost); "
+             "cost of sales, inventory, Altman Z and Piotroski F do not apply"]
+    for row in B.OPTIONAL:
+        if out.loc[row].isna().all():
+            notes.append(f"{row} not tagged in this bank's filings: ratios that use it show —")
+    filings = []
+    for e in out.columns:
+        f = nii.get(e, {})
+        acc = f.get("accn", "")
+        filings.append({"period": lab(e), "form": f.get("form", ""), "filed": f.get("filed", ""),
+                        "derived": bool(f.get("derived")),
+                        "url": f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace('-', '')}/{acc}-index.htm"
+                        if cik and acc else ""})
+    out.columns = [lab(e) for e in out.columns]
+    out.attrs.update(notes=notes, filings=filings, currency=ccy, kind="bank", optional=list(B.OPTIONAL),
+                     source="SEC EDGAR · 10-Q / 10-K filings")
+    return out
+
+
 # ------------------------------------------------------------------ main
 def from_facts(facts, cik=None, quarterly=False):
+    if is_bank(facts):
+        return bank_from_facts(facts, cik, quarterly)
     ccy = _currency(facts)
     flows = {k: _series(facts, tags, ccy, "flow") for k, tags in FLOW.items()}
     gp = _series(facts, GROSS_PROFIT, ccy, "flow")
@@ -307,11 +399,12 @@ def from_facts(facts, cik=None, quarterly=False):
 
 def clean(out):
     """Drop periods that still have blank lines, and say which and why."""
-    keep = out.loc[:, out.notna().all()]
+    req = [r for r in out.index if r not in out.attrs.get("optional", [])]
+    keep = out.loc[:, out.loc[req].notna().all()]
     notes = list(out.attrs.get("notes", []))
     for col in out.columns:
         if col not in keep.columns:
-            notes.append(f"{col} left out: no {', '.join(r for r in out.index if pd.isna(out.loc[r, col]))} in the filing data")
+            notes.append(f"{col} left out: no {', '.join(r for r in req if pd.isna(out.loc[r, col]))} in the filing data")
     res = keep.copy() if keep.shape[1] >= 2 else out.copy()
     res.attrs = {**out.attrs, "notes": notes,
                  "filings": [f for f in out.attrs.get("filings", []) if f["period"] in res.columns]}

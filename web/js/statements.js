@@ -5,9 +5,12 @@
   let last = null;
   const RLIB = { "Gross margin": "profitability-ratios", "Operating margin": "profitability-ratios", "Net margin": "profitability-ratios", ROE: "profitability-ratios",
     ROA: "profitability-ratios", "Current ratio": "liquidity-ratios", "Debt/Equity": "leverage-ratios", "Interest coverage": "leverage-ratios",
-    "DSO (days)": "dso-dio", "DIO (days)": "dso-dio", "Asset turnover": "efficiency-ratios", "Cash conversion (CFO/NI)": "cash-conversion", "Free cash flow": "the-cash-flow-statement" };
-  const LOWER_BETTER = ["Debt/Equity", "DSO (days)", "DIO (days)"];
-  const PCT = ["Gross margin", "Operating margin", "Net margin", "ROE", "ROA"];
+    "DSO (days)": "dso-dio", "DIO (days)": "dso-dio", "Asset turnover": "efficiency-ratios", "Cash conversion (CFO/NI)": "cash-conversion", "Free cash flow": "the-cash-flow-statement",
+    "Pre-tax margin": "profitability-ratios", "Efficiency ratio": "profitability-ratios", "Net interest share": "profitability-ratios",
+    "Credit cost": "profitability-ratios", "Loans/Deposits": "liquidity-ratios", "Equity/Assets": "leverage-ratios", "Cash/Deposits": "liquidity-ratios" };
+  const LOWER_BETTER = ["Debt/Equity", "DSO (days)", "DIO (days)", "Efficiency ratio", "Credit cost"];
+  const PCT = ["Gross margin", "Operating margin", "Net margin", "ROE", "ROA", "Pre-tax margin", "Efficiency ratio", "Net interest share",
+    "Credit cost", "Loans/Deposits", "Equity/Assets", "Cash/Deposits"];
   const fmtR = (k, v) => PCT.includes(k) ? F.pct(v, 1) : k.includes("days") ? F.n(v, 0) + "d" : k === "Free cash flow" ? F.big(v, "") : F.x(v, 2);
 
   function render(root) {
@@ -76,17 +79,21 @@
     const zone = z == null ? "—" : z > 3 ? "safe" : z > 1.8 ? "grey zone" : "distress";
     const Q = d.period === "quarter", YA = Q && yrs.length >= 5 ? yrs[yrs.length - 5] : null;   // same quarter a year earlier
     const lbl = y => y.replace("FY", "");
+    const BK = d.kind === "bank";
     out.innerHTML = `
       <section class="blk fade-in">
         <div class="blk-h"><h2>${d.name}</h2><span class="sub mono">${Q ? `latest quarter ${L} · ${yrs[0]} – ${L}` : `${yrs[0]} – ${L}`}</span>
           <span class="right">${d.synthetic ? `<span class="chip syn">Synthetic data — invented</span>` : `<span class="chip">Live · ${(d.source || "Yahoo Finance").split(" · ")[0]} · ${Q ? "quarterly" : "annual"}</span>`}</span></div>
         <div class="grid g5">
-          ${UI.tile(UI.lib("piotroski-f", "Piotroski F"), fz + "<span style='font-size:16px;color:var(--dim)'>/9</span>", fz >= 7 ? "strong" : fz <= 3 ? "weak" : "average", fz >= 7 ? "ok" : fz <= 3 ? "warn" : "")}
-          ${UI.tile(UI.lib("altman-z", "Altman Z"), z == null ? "—" : z.toFixed(2), zone + " · book-equity version", z > 3 ? "ok" : z < 1.8 ? "warn" : "")}
+          ${BK ? UI.tile(UI.lib("profitability-ratios", "Return on equity"), F.pct(r("ROE"), 1), "net income ÷ equity" + (Q ? " · annualised" : ""), r("ROE") >= 0.1 ? "ok" : r("ROE") < 0.05 ? "warn" : "")
+             : UI.tile(UI.lib("piotroski-f", "Piotroski F"), fz + "<span style='font-size:16px;color:var(--dim)'>/9</span>", fz >= 7 ? "strong" : fz <= 3 ? "weak" : "average", fz >= 7 ? "ok" : fz <= 3 ? "warn" : "")}
+          ${BK ? UI.tile(UI.lib("profitability-ratios", "Efficiency ratio"), F.pct(r("Efficiency ratio"), 0), "costs per $ of revenue · lower is leaner", r("Efficiency ratio") > 0.65 ? "warn" : r("Efficiency ratio") < 0.55 ? "ok" : "")
+             : UI.tile(UI.lib("altman-z", "Altman Z"), z == null ? "—" : z.toFixed(2), zone + " · book-equity version", z > 3 ? "ok" : z < 1.8 ? "warn" : "")}
           ${UI.tile(UI.lib("red-flag-rules", "Red flags"), d.flags.length, d.flags.length ? "rules fired in " + L + (YA ? " vs " + YA : "") : "none fired", d.flags.length ? "warn hl" : "ok")}
           ${Q ? UI.tile(UI.lib("growth-cagr", "Revenue YoY"), F.spct(d.cagr.Revenue, 1), YA ? `${L} vs ${YA}` : "needs 5 quarters", d.cagr.Revenue < 0 ? "warn" : "")
              : UI.tile(UI.lib("growth-cagr", "Revenue CAGR"), F.pct(d.cagr.Revenue, 1), "a year, " + yrs.length + " years")}
-          ${UI.tile(UI.lib("cash-conversion", "Cash conversion"), F.x(r("Cash conversion (CFO/NI)"), 2), "operating cash ÷ net income", r("Cash conversion (CFO/NI)") < 0.8 ? "warn" : "")}
+          ${BK ? UI.tile(UI.lib("leverage-ratios", "Equity / assets"), F.pct(r("Equity/Assets"), 1), "capital cushion", r("Equity/Assets") < 0.06 ? "warn" : "")
+             : UI.tile(UI.lib("cash-conversion", "Cash conversion"), F.x(r("Cash conversion (CFO/NI)"), 2), "operating cash ÷ net income", r("Cash conversion (CFO/NI)") < 0.8 ? "warn" : "")}
         </div>
       </section>
       <section class="blk fade-in grid g2">
@@ -101,10 +108,15 @@
           ${d.balance.length ? `<div class="flag">Balance check: ${d.balance.join("; ")}</div>` : `<p class="note">✓ ${UI.lib("balance-check", "Balance check")}: assets = liabilities + equity in every year.</p>`}</div>
       </section>
       <section class="blk fade-in grid g3">
+        ${BK ? `<div class="panel" style="grid-column:span 2"><div class="kicker" style="color:var(--dim)">Bank lens · ${L}</div>
+          <table class="tbl" style="margin-top:10px">${[["Loans/Deposits", "how much of the deposits is lent out"], ["Credit cost", "provisions for bad loans ÷ loans"],
+            ["Net interest share", "revenue from the lending spread"], ["Cash/Deposits", "cash on hand vs deposits"], ["ROA", "net income ÷ assets" + (Q ? ", annualised" : "")]]
+            .map(([k, w]) => `<tr><td>${k}</td><td>${fmtR(k, r(k))}</td><td class="note" style="text-align:left">${w}</td></tr>`).join("")}</table>
+          <p class="note">Banks are read differently: money is their raw material, so cost of sales, inventory, Altman Z and Piotroski F do not apply.</p></div>` : `
         <div class="panel" style="text-align:center"><div class="kicker" style="color:var(--dim)">Piotroski F · ${L}${YA ? " vs " + YA : ""}</div><div id="g1" style="height:140px;margin-top:8px"></div>
           <div class="note">${yrs.filter(y => d.piotroski[y] != null).map(y => `${lbl(y)}: <b>${d.piotroski[y]}</b>`).join(" · ")}</div></div>
         <div class="panel" style="text-align:center"><div class="kicker" style="color:var(--dim)">Altman Z · ${L}</div><div id="g2" style="height:140px;margin-top:8px"></div>
-          <div class="note">${yrs.map(y => `${y.replace("FY", "")}: <b>${d.altman_z[y] != null ? d.altman_z[y].toFixed(2) : "—"}</b>`).join(" · ")}</div></div>
+          <div class="note">${yrs.map(y => `${y.replace("FY", "")}: <b>${d.altman_z[y] != null ? d.altman_z[y].toFixed(2) : "—"}</b>`).join(" · ")}</div></div>`}
         <div class="panel"><div class="kicker" style="color:var(--dim)">${UI.lib("dupont-decomposition", "DuPont")} · why ROE moved</div>
           <table class="tbl" style="margin-top:10px">${d.dupont.index.map((k, i) => `<tr class="${k === "ROE" ? "strong" : ""}"><td>${k}</td>${[P, L].map(y => `<td>${k === "ROE" || k === "Net margin" ? F.pct(d.dupont.data[i][yrs.indexOf(y)], 1) : F.x(d.dupont.data[i][yrs.indexOf(y)], 2)}</td>`).join("")}</tr>`).join("")}
           <tr><td class="note">years</td><td class="note">${P}</td><td class="note">${L}</td></tr></table>
@@ -115,13 +127,17 @@
         <div class="panel scroll-x" id="tabbody"></div>
       </section>`;
 
-    Charts.stack(UI.$("#revmix"), yrs.map(y => y.replace("FY", "")), [
+    Charts.stack(UI.$("#revmix"), yrs.map(y => y.replace("FY", "")), BK ? [
+      { name: "Provision for bad loans", data: yrs.map(y => s("Provision for Credit Losses", y) || 0), color: "rgba(224,127,80,.75)" },
+      { name: "Operating costs", data: yrs.map(y => s("Noninterest Expense", y)), color: "rgba(201,165,130,.7)" },
+      { name: "Pre-tax profit", data: yrs.map(y => s("Pre-tax Income", y)), color: "rgba(234,167,90,.95)" },
+    ] : [
       { name: "Cost of goods", data: yrs.map(y => s("COGS", y)), color: "rgba(224,127,80,.75)" },
       { name: "Operating costs", data: yrs.map(y => s("Revenue", y) - s("COGS", y) - s("Operating Income", y)), color: "rgba(201,165,130,.7)" },
       { name: "Operating profit", data: yrs.map(y => s("Operating Income", y)), color: "rgba(234,167,90,.95)" },
     ], { cur: "" });
-    Charts.gauge(UI.$("#g1"), fz, 0, 9, [[0, 3, C.bad], [3, 7, C.latte], [7, 9, C.good]], fz + "/9");
-    if (z != null) Charts.gauge(UI.$("#g2"), z, 0, 5, [[0, 1.8, C.bad], [1.8, 3, C.latte], [3, 5, C.good]], z.toFixed(2));
+    if (!BK) Charts.gauge(UI.$("#g1"), fz, 0, 9, [[0, 3, C.bad], [3, 7, C.latte], [7, 9, C.good]], fz + "/9");
+    if (!BK && z != null) Charts.gauge(UI.$("#g2"), z, 0, 5, [[0, 1.8, C.bad], [1.8, 3, C.latte], [3, 5, C.good]], z.toFixed(2));
     UI.seg(UI.$("#tabs"), [["ratios", "Ratios"], ["yoy", Q ? "Growth" : "YoY growth"], ["statements", "Statements"], ["rules", "Rules"]], S.tab, v => { S.tab = v; tab(d); });
     UI.$("#xl").onclick = () => UI.download("/api/statements/excel", { method: "POST", body: form() }, Q ? "statements_quarterly_report.xlsx" : "statements_report.xlsx");
     tab(d);

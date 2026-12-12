@@ -187,12 +187,12 @@ def analyse(path_or_df, out_xlsx=None, name="Company"):
     return res
 
 
-def write_report(res, path, name="Company"):
+def write_report(res, path, name="Company", rules=None):
     from openpyxl.styles import Font, PatternFill, Alignment
     from openpyxl.utils import get_column_letter
     scores = pd.DataFrame({"Altman Z": res["altman_z"]}).join(res["piotroski"].rename("Piotroski F"))
     flags = pd.DataFrame({"Red flags": res["flags"] or ["None triggered"]})
-    rules = pd.DataFrame(RULES, columns=["Rule", "Threshold"])
+    rules = pd.DataFrame(rules or RULES, columns=["Rule", "Threshold"])
     with pd.ExcelWriter(path, engine="openpyxl") as w:
         pd.DataFrame({"Summary": [f"{name}: financial statement analysis", res["narrative"],
                                   "Altman Z uses BOOK equity (not market). Not valid for banks/insurers.",
@@ -205,7 +205,8 @@ def write_report(res, path, name="Company"):
         flags.to_excel(w, sheet_name="Red flags", index=False)
         rules.to_excel(w, sheet_name="Rules", index=False)
         navy, red = PatternFill("solid", fgColor="1F2A44"), PatternFill("solid", fgColor="FDE2E1")
-        pct_rows = {"Gross margin", "Operating margin", "Net margin", "ROE", "ROA"}
+        pct_rows = {"Gross margin", "Operating margin", "Net margin", "ROE", "ROA", "Pre-tax margin", "Efficiency ratio",
+                    "Net interest share", "Credit cost", "Loans/Deposits", "Equity/Assets", "Cash/Deposits"}
         for ws in w.book.worksheets:
             for cell in ws[1]:
                 cell.fill, cell.font = navy, Font(bold=True, color="FFFFFF")

@@ -24,6 +24,7 @@ from excel_report import valuation_workbook  # noqa: E402
 import engine as E                         # noqa: E402
 import yf_loader                           # noqa: E402
 import sec_loader                          # noqa: E402
+import bank as B                           # noqa: E402
 import fpa as F                            # noqa: E402
 from excel_model import build_workbook     # noqa: E402
 
@@ -154,6 +155,8 @@ def _from_filings(t, quarterly):
         y.attrs = {**y.attrs, "source": "Yahoo Finance", "filings": [],
                    "notes": [f"Yahoo Finance used: {why or 'not an SEC 10-Q/10-K filer'}"] + list(y.attrs.get("notes", []))}
         return y
+    if df.attrs.get("kind") == "bank":      # bank lines have no Yahoo twin; optional blanks are shown as —
+        return sec_loader.clean(df)
     if df.isna().any().any():
         try:
             y = yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)
@@ -200,28 +203,34 @@ def _analyse(source, ticker, fb, filename, period):
     notes = list(getattr(df, "attrs", {}).get("notes", []))
     meta = {"data_source": df.attrs.get("source", "") if source == "ticker" else "",
             "filings": df.attrs.get("filings", []) if source == "ticker" else []}
+    is_bank = df.attrs.get("kind") == "bank"
+    M = B if is_bank else E                  # banks: their own ratios, flags and narrative (bank.py)
+    meta["kind"] = "bank" if is_bank else "company"
     if not q:
-        res = E.analyse(df, name=name)
+        res = M.analyse(df, name=name)
         res["data_notes"] = notes
         res.update(meta)
         return res, name, synthetic, None
-    df = E.validate(df)
+    df = M.validate(df)
     ann = df.copy()
-    ann.loc[FLOWS] = ann.loc[FLOWS] * 4
-    res = E.analyse(ann, name=name)
+    fl = B.FLOWS if is_bank else FLOWS
+    ann.loc[fl] = ann.loc[fl] * 4
+    res = M.analyse(ann, name=name)
     res["statements"] = df
-    res["ratios"].loc["Free cash flow"] = df.loc["Operating Cash Flow"] - df.loc["Capex"]
+    if not is_bank:
+        res["ratios"].loc["Free cash flow"] = df.loc["Operating Cash Flow"] - df.loc["Capex"]
     res["yoy"] = df / df.shift(4, axis=1).where(df.shift(4, axis=1) != 0) - 1   # vs same quarter last year
     res["yoy"] = res["yoy"].where(df.shift(4, axis=1).notna())
     qoq = df.pct_change(axis=1)
     n = df.shape[1]
     if n >= 5:   # flags and Piotroski: latest quarter vs the same quarter a year earlier (no seasonality)
-        res["flags"] = E.red_flags(ann.iloc[:, [n - 5, n - 1]])
-        res["piotroski"] = pd.Series({ann.columns[i]: int(E.piotroski(ann.iloc[:, [i - 4, i]]).iloc[0])
-                                      for i in range(4, n)})
+        res["flags"] = M.red_flags(ann.iloc[:, [n - 5, n - 1]])
+        if not is_bank:
+            res["piotroski"] = pd.Series({ann.columns[i]: int(E.piotroski(ann.iloc[:, [i - 4, i]]).iloc[0])
+                                          for i in range(4, n)})
     rev_yoy = res["yoy"].loc["Revenue"].iloc[-1]
     res["cagr"] = {"Revenue": rev_yoy, "Net Income": res["yoy"].loc["Net Income"].iloc[-1]}
-    res["narrative"] = E.narrative(name, res).replace("grew revenue at ", "grew revenue ", 1).replace(" a year,", " year on year,", 1)
+    res["narrative"] = M.narrative(name, res).replace("grew revenue at ", "grew revenue ", 1).replace(" a year,", " year on year,", 1)
     res["data_notes"] = notes
     res.update(meta)
     return res, name, synthetic, qoq
@@ -243,8 +252,9 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
             "piotroski": {k: int(v) for k, v in res["piotroski"].items()},
-            "flags": res["flags"], "narrative": res["narrative"], "rules": E.RULES,
-            "balance": E.check_balance(s), "required": E.REQUIRED}
+            "flags": res["flags"], "narrative": res["narrative"], "rules": B.RULES if res.get("kind") == "bank" else E.RULES,
+            "balance": E.check_balance(s), "required": B.REQUIRED if res.get("kind") == "bank" else E.REQUIRED,
+            "kind": res.get("kind", "company")}
 
 
 @app.post("/api/statements/excel")
@@ -256,7 +266,7 @@ async def statements_excel(source: str = Form("ticker"), ticker: str = Form("GOO
     except Exception as e:                        # same clear message as the page, not a bare 500
         raise HTTPException(422, f"Engine stopped: {e}")
     buf = io.BytesIO()
-    E.write_report(res, buf, name)
+    E.write_report(res, buf, name, rules=B.RULES if res.get("kind") == "bank" else None)
     return Response(buf.getvalue(), media_type=XLSX,
                     headers={"Content-Disposition": f'attachment; filename="{name.split()[0]}_report.xlsx"'})
 
