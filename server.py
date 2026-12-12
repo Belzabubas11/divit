@@ -236,18 +236,20 @@ def _fy_estimate(t, df):
     """The fiscal year in progress (last 10-K year + 1), once at least one of its quarters is filed:
     analyst consensus for the full year (Yahoo), split into the quarters already reported (SEC) and the rest."""
     try:
-        k10 = [f["filed"] for f in df.attrs.get("filings", []) if f.get("form") in ("10-K", "10-K/A", "10-KT")]
-        if not k10:
-            return None
         qdf, _, _ = _statements("ticker", t, None, "", quarterly=True)
-        done = [f["period"] for f in qdf.attrs.get("filings", [])
-                if f.get("form", "").startswith("10-Q") and f.get("filed", "") > max(k10) and f["period"] in qdf.columns]
+        last_rev = float(df.loc["Revenue"].iloc[-1])
+        qr = qdf.loc["Revenue"].astype(float)
+        done = None                                  # quarters after the last fiscal year: the 4 quarters before
+        for k in range(1, 4):                        # them must add up to that year's revenue
+            win = qr.iloc[len(qr) - 4 - k: len(qr) - k]
+            if len(win) == 4 and abs(win.sum() / last_rev - 1) < 0.005:
+                done = list(qr.index[len(qr) - k:])
+                break
         if not done:
             return None
         from yf_setup import yf
         tk = yf().Ticker(t)
         rv, ev = tk.revenue_estimate, tk.earnings_estimate
-        last_rev = float(df.loc["Revenue"].iloc[-1])
         r = rv.loc["0y"] if rv is not None and "0y" in rv.index else None
         if r is None or not r.get("yearAgoRevenue") or abs(float(r["yearAgoRevenue"]) / last_rev - 1) > 0.03:
             return None                                # consensus year does not follow the last filed year
