@@ -84,12 +84,12 @@ def main():
     for rank, t in enumerate(order, 1):
         title, group, holds, note = E[t]
         L = live[t]
-        fee = f"{L['fee']:.2f}%".replace(".00%", "%") if L["fee"] is not None else "n/a"
+        fee = (f"{L['fee']:.2f}%" if round(L["fee"], 2) == round(L["fee"], 4) else f"{L['fee']:.4f}".rstrip("0") + "%") if L["fee"] is not None else "n/a"
         aum = f"${L['assets'] / 1e9:,.0f} billion" if L["assets"] else "n/a"
         html = (f"<p><strong>{t}</strong> · {L['name'] or ''}</p>"
                 f"<p><strong>What it holds:</strong> {holds}</p>"
                 f"<p><strong>Good to know:</strong> {note}</p>"
-                f"<table><tr><td>Yearly fee</td><td>{fee} (on $10,000: ${(L['fee'] or 0) * 100:,.0f} a year)</td></tr>"
+                f"<table><tr><td>Yearly fee</td><td>{fee} (on $10,000: ${f"{(L['fee'] or 0) * 100:,.2f}".replace('.00', '')} a year)</td></tr>"
                 f"<tr><td>Fund assets</td><td>{aum} · rank {rank} of 50</td></tr>"
                 f"<tr><td>Issuer</td><td>{L['issuer'] or 'n/a'}</td></tr>"
                 f"<tr><td>Category</td><td>{L['category'] or 'n/a'}</td></tr></table>"

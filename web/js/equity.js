@@ -406,7 +406,7 @@
     UI.$("#ctools").style.display = S.view === "desk" ? "flex" : "none";
     UI.$("#legend").style.display = S.view === "desk" ? "" : "none";
     if (S.view === "tv") {
-      if (d.synthetic) { box.innerHTML = `<div class="loading" style="height:100%;animation:none">TradingView needs a real ticker — switch off Offline demo.</div>`; return; }
+      if (d.synthetic) { box.innerHTML = `<div class="loading" style="height:100%;animation:none">TradingView needs a real ticker.</div>`; return; }
       const wrap = UI.h(`<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>`);
       const sc = document.createElement("script");
       sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"; sc.async = true;

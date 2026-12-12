@@ -38,7 +38,9 @@ def forecast(d, months=MONTHS, season=SEASONALITY):
     fixed = FIXED_OPEX_START * (1 + d["opex_growth"]) ** np.arange(n)
     opex = fixed + revenue * VARIABLE_OPEX_PCT
     ebit = revenue - cogs - opex
-    tax = np.maximum(ebit, 0) * TAX
+    # tax on the year's cumulative profit: early loss months offset later profits (21% of the full-year EBIT if > 0)
+    taxable = np.maximum(np.cumsum(ebit), 0)
+    tax = np.diff(np.concatenate([[0.0], taxable])) * TAX
     return pd.DataFrame({"Customers": cust, "Revenue": revenue, "COGS": cogs, "Gross profit": revenue - cogs,
                          "Opex": opex, "EBIT": ebit, "Tax": tax, "Net income": ebit - tax}, index=months)
 

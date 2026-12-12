@@ -45,6 +45,12 @@ def fetch_live(ticker):
         raise ValueError(f"No price history for {ticker!r} - check the ticker")
     hist = ohlc["Close"]
     info, cf, inc, bs = t.info, t.cashflow, t.income_stmt, t.balance_sheet
+    try:                                   # balance sheet: the latest quarter is months fresher than the annual one
+        qbs = t.quarterly_balance_sheet
+        if not qbs.empty and (bs.empty or qbs.columns.max() > bs.columns.max()):
+            bs = qbs
+    except Exception:
+        pass
 
     def row(df, *names):
         for n in names:
@@ -76,7 +82,9 @@ def fetch_live(ticker):
             "beta": float(info.get("beta") or 1.0),
             "currency": info.get("currency", ""), "fin_currency": info.get("financialCurrency", ""),
             "debt": row(bs, "Total Debt"),
-            "cash": row(bs, "Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"),
+            # cash + short-term investments (Alphabet: $56B cash + $209B marketable securities)
+            "cash": row(bs, "Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"),
+            "balance_date": str(bs.columns.max().date()) if not bs.empty else "",
             "revenue": row(inc, "Total Revenue", "Operating Revenue"), "ebitda": row(inc, "EBITDA", "Normalized EBITDA"),
             "net_income": row(inc, "Net Income"),
             "equity": row(bs, "Stockholders Equity", "Common Stock Equity"),
