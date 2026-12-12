@@ -4,6 +4,9 @@
   const DEF = { rf: 0.043, erp: 0.05, g: 0.025, g0: 0.08, fade: 0.01, fcf_basis: "latest", beta: 0 };
   const S = Object.assign({ ticker: "GOOGL", peers: "MSFT,META,AMZN", offline: false, view: "desk", range: "1Y" }, DEF);
   let last = null, dataBeta = null, chart = null, req = 0;
+  let comp = [], compFor = null;                 // ranked top-5 competitors and the ticker they belong to
+  const MOVES = {};                              // /api/equity/moves results per ticker (also feeds the ranking)
+  const getMoves = t => (MOVES[t] = MOVES[t] || UI.api("/api/equity/moves?ticker=" + encodeURIComponent(t)).catch(e => { delete MOVES[t]; throw e; }));
 
   const DIALS = [
     { k: "rf", name: "Risk-free rate", lib: "the-discount-rate", min: 0, max: 0.08, step: 0.0025, fmt: v => F.pct(v, 2),
@@ -30,24 +33,55 @@
 
   function render(root) {
     root.innerHTML = `
-      <section class="blk"><div class="panel glow" style="display:grid;grid-template-columns:160px 1fr auto auto;gap:12px;align-items:end">
-        <div class="field"><label>Ticker</label><input class="input mono" id="tk" value="${S.ticker}"></div>
-        <div class="field"><label>Peers (comma-separated)</label><input class="input mono" id="pe" value="${S.peers}"></div>
-        <label class="toggle ${S.offline ? "on" : ""}" id="off" title="Use invented data, no internet needed"><i></i>Offline demo</label>
-        <button class="btn primary" id="go">Research ↗</button>
+      <section class="blk"><div class="panel glow" style="max-width:640px;margin:0 auto">
+        <div style="display:flex;gap:12px;align-items:end">
+          <div class="field" style="flex:1"><label>Ticker</label><input class="input mono" id="tk" value="${S.ticker}" style="font-size:20px;text-align:center;letter-spacing:.08em"></div>
+          <button class="btn primary" id="go" style="height:46px">Research ↗</button>
+        </div>
+        <div class="kicker" style="margin:18px 0 8px;color:var(--dim)">Top 5 competitors · used for the peer multiples · edit any row</div>
+        <div id="comp"></div>
+        <p class="note" style="margin:8px 0 0">Ranked automatically: same industry first, then same sector (or the tech-giants group), then how closely the share prices move together.</p>
       </div></section>
       <div id="eq"></div>${UI.disclaimer}`;
-    const go = () => { S.ticker = UI.$("#tk").value.trim().toUpperCase() || "GOOGL"; S.peers = UI.$("#pe").value; S.beta = 0; dataBeta = null; run(true); };
+    const go = () => research(UI.$("#tk").value.trim().toUpperCase() || "GOOGL");
     UI.$("#go").onclick = go;
-    UI.$$("#tk,#pe").forEach(i => i.addEventListener("keydown", e => e.key === "Enter" && go()));
-    UI.$("#off").onclick = e => { S.offline = !S.offline; e.currentTarget.classList.toggle("on", S.offline); go(); };
+    UI.$("#tk").addEventListener("keydown", e => e.key === "Enter" && go());
+    drawComp();
+    go();
+  }
+
+  function drawComp(loading) {
+    const box = UI.$("#comp"); if (!box) return;
+    const rows = [0, 1, 2, 3, 4].map(i => comp[i] || { ticker: "" });
+    box.innerHTML = rows.map((c, i) => `<div style="display:grid;grid-template-columns:28px 120px 1fr;gap:12px;align-items:center;padding:5px 0;border-top:1px solid rgba(245,233,218,.07)">
+        <b class="mono" style="color:var(--caramel);text-align:right">${i + 1}</b>
+        <input class="input mono cp" data-i="${i}" value="${loading ? "…" : c.ticker}" style="padding:6px 10px" ${loading ? "disabled" : ""}>
+        <span class="note" style="margin:0">${loading ? "ranking…" : c.name ? `${c.name} · ${c.why} · moves ${F.n(c.correlation, 2)}` : ""}</span></div>`).join("");
+    UI.$$(".cp", box).forEach(inp => inp.addEventListener("keydown", e => e.key === "Enter" && research(S.ticker, true)));
+  }
+
+  async function research(t, manual) {
+    S.ticker = t; S.beta = 0; dataBeta = null;
+    const out = UI.$("#eq"); const my = ++req;
+    if (manual || compFor === t) {                // same company: use the rows as typed
+      const typed = UI.$$("#comp .cp").map(i => i.value.trim().toUpperCase()).filter(Boolean);
+      comp = typed.map(x => comp.find(c => c.ticker === x) || { ticker: x });
+    } else {                                      // new company: rank its competitors first
+      drawComp(true);
+      out.innerHTML = UI.loading(`Ranking ${t}'s closest competitors`);
+      try { comp = (await getMoves(t)).competitors || []; }
+      catch (e) { comp = []; }
+      if (my !== req) return;
+      compFor = t; drawComp();
+    }
+    S.peers = comp.map(c => c.ticker).join(",");
     run(true);
   }
 
   async function run(full) {
     const out = UI.$("#eq"); if (!out) return;
     const my = ++req;
-    if (full) out.innerHTML = UI.loading(S.offline ? "Building the synthetic company" : `Fetching ${S.ticker} and peers from Yahoo Finance`);
+    if (full) out.innerHTML = UI.loading(`Fetching ${S.ticker} and its competitors from Yahoo Finance`);
     else UI.$$(".live", out).forEach(n => (n.style.opacity = .55));
     try {
       const d = await UI.api("/api/equity?" + qs());
@@ -120,8 +154,7 @@
       </section>
 
       ${d.synthetic ? "" : `<section class="blk fade-in">
-        <div class="blk-h"><h2>How the share price moves</h2><span class="sub">vs the S&amp;P 500 (SPY) · 2 years of daily prices</span>
-          <span class="right"><button class="btn" id="twinpeers" disabled>Use as peers</button></span></div>
+        <div class="blk-h"><h2>How the share price moves</h2><span class="sub">vs the S&amp;P 500 (SPY) · 2 years of daily prices</span></div>
         <div id="moves">${UI.loading("Comparing daily price moves")}</div>
       </section>`}
 
@@ -164,7 +197,7 @@
   async function moves(d) {
     const el = UI.$("#moves"); if (!el) return;
     try {
-      const m = await UI.api("/api/equity/moves?ticker=" + encodeURIComponent(d.ticker));
+      const m = await getMoves(d.ticker);
       if (!UI.$("#moves") || last?.ticker !== m.ticker) return;
       const s = m.stats;
       const t = (label, v, sub, cls = "") => UI.tile(label, v, sub, cls);
@@ -191,8 +224,6 @@
           ${m.twins.map(w => `<tr><td><b>${w.ticker}</b> · ${w.name}</td><td style="text-align:left;font-family:var(--sans)">${w.industry}${w.same_industry ? " · <span class='up'>same industry</span>" : w.sector !== m.sector ? ` · <span style="color:var(--dim)">${w.sector}</span>` : ""}</td>
             <td>${F.n(w.correlation, 2)}</td></tr>`).join("")}</table>
           <p class="note">Correlation of daily returns, ${s.from} to ${s.to}: 1 = always move together, 0 = unrelated. Above 0.6 is a close twin.</p></div></div>`;
-      const b = UI.$("#twinpeers");
-      if (b) { b.disabled = false; b.onclick = () => { S.peers = m.twins.slice(0, 4).map(w => w.ticker).join(","); const pe = UI.$("#pe"); if (pe) pe.value = S.peers; run(true); }; }
     } catch (e) { el.innerHTML = UI.err(e); }
   }
 

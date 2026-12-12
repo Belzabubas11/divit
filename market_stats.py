@@ -23,6 +23,8 @@ SECTOR_ETF = {"Information Technology": "XLK", "Financials": "XLF", "Health Care
 ETF_SECTOR = {v: k for k, v in SECTOR_ETF.items()}
 # QQQ = the Nasdaq-100 tech giants, spread over three GICS sectors
 STYLE_ETF = {"QQQ": ("Nasdaq-100 (tech giants)", ["Information Technology", "Communication Services", "Consumer Discretionary"])}
+# the mega-cap tech platforms compete with each other across sectors (cloud, ads, devices, AI chips, streaming)
+GIANTS = {"AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "AVGO", "TSLA", "NFLX"}
 
 
 def universe():
@@ -67,7 +69,8 @@ def analyse(ticker, rf=0.043, top=5):
         for sname in ([ETF_SECTOR[x["etf"]]] if x["etf"] in ETF_SECTOR else STYLE_ETF[x["etf"]][1]):
             if sname not in search and len(search) < 4:
                 search.append(sname)
-    peers = [r for r in U if r["s"] in search and r["t"] != t and r["n"].split()[0].lower() != first]
+    peers = [r for r in U if (r["s"] in search or (t in GIANTS and r["t"] in GIANTS))
+             and r["t"] != t and r["n"].split()[0].lower() != first]
     px = yf().download([r["t"] for r in peers], period="2y", interval="1d", auto_adjust=True, progress=False,
                        threads=True)["Close"] if peers else pd.DataFrame()
     R = pd.concat([R0, px.pct_change(fill_method=None).iloc[1:]], axis=1)
@@ -116,5 +119,20 @@ def analyse(ticker, rf=0.043, top=5):
         mm = m[s.index]
         twins.append({"ticker": p, "name": by_t[p]["n"], "industry": by_t[p]["i"], "sector": by_t[p]["s"], "correlation": float(c),
                       "same_industry": by_t[p]["i"] == industry, "beta": float(s.cov(mm) / mm.var())})
-    return {"ticker": t, "name": name, "sector": sector, "industry": industry, "stats": stats,
+    # competitors for valuation: same industry first, then same sector / the giants group, then price co-movement
+    score = {p: c + (0.2 if by_t[p]["i"] == industry else 0) + (0.05 if by_t[p]["s"] == sector else 0)
+             + (0.25 if t in GIANTS and p in GIANTS else 0) for p, c in corrs.items()}
+    competitors, seen = [], set()
+    for p in sorted(score, key=lambda k: -score[k]):
+        co = by_t[p]["n"].split()[0].lower()
+        if co in seen:
+            continue
+        seen.add(co)
+        competitors.append({"ticker": p, "name": by_t[p]["n"], "industry": by_t[p]["i"], "correlation": float(corrs[p]),
+                            "why": "same industry" if by_t[p]["i"] == industry else
+                                   "tech giant" if t in GIANTS and p in GIANTS else
+                                   "same sector" if by_t[p]["s"] == sector else "moves alike"})
+        if len(competitors) == 5:
+            break
+    return {"ticker": t, "name": name, "competitors": competitors, "sector": sector, "industry": industry, "stats": stats,
             "twins": twins, "compared": int(corrs.shape[0]), "searched": search, "exposure": exp}
