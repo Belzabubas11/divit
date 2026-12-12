@@ -214,11 +214,11 @@ def _val(series, end):
 
 
 def quarter_label(end):
-    d = _d(end)
-    m, y = (d.month - 1 if d.day <= 7 else d.month), d.year      # a period ending 1-7 Mar belongs to Feb
-    if m == 0:
-        m, y = 12, y - 1
-    return f"Q{(m - 1) // 3 + 1} {y}"
+    """Calendar quarter that holds the middle of the 3-month period: Nvidia's Aug-Oct quarter (ends 26 Oct)
+    is Q3, Apple's quarter ending 27 Dec is Q4, a quarter ending 31 Mar is Q1."""
+    from datetime import timedelta
+    mid = _d(end) - timedelta(days=45)
+    return f"Q{(mid.month - 1) // 3 + 1} {mid.year}"
 
 
 def _contiguous(ends):
