@@ -96,7 +96,7 @@
           const inv = (d.investments || {})[L] || 0;  // marketable securities count as cash here
           const nc = s("Cash", L) + inv - s("Total Debt", L);
           const vs = B ? `${L} vs ${B}` : "needs an earlier period";
-          const rng = a => a[0].slice(-4) === a[1].slice(-4) ? `${a[0].slice(0, 2)}–${a[1]}` : `${a[0]}–${a[1]}`;
+          const rng = a => a[0] === a[1] ? a[0] : a[0].slice(-4) === a[1].slice(-4) ? `${a[0].slice(0, 2)}–${a[1]}` : `${a[0]}–${a[1]}`;
           const tiles = [];
           // 1 · revenue growth
           if (est && est.revenue_growth != null)
