@@ -48,7 +48,8 @@ def cached(key, fn):
     if hit and time.time() - hit[0] < TTL:
         return hit[1]
     val = fn()
-    CACHE[key] = (time.time(), val)
+    if val is not None:                      # a failed lookup (None) is tried again next time
+        CACHE[key] = (time.time(), val)
     return val
 
 
@@ -231,6 +232,39 @@ def _statements(source, ticker, file_bytes, filename, quarterly=False):
     return E.sample_statements(troubled), ("Troubled" if troubled else "Healthy") + " sample (synthetic)", True
 
 
+def _fy_estimate(t, df):
+    """The fiscal year in progress (last 10-K year + 1), once at least one of its quarters is filed:
+    analyst consensus for the full year (Yahoo), split into the quarters already reported (SEC) and the rest."""
+    try:
+        k10 = [f["filed"] for f in df.attrs.get("filings", []) if f.get("form") in ("10-K", "10-K/A", "10-KT")]
+        if not k10:
+            return None
+        qdf, _, _ = _statements("ticker", t, None, "", quarterly=True)
+        done = [f["period"] for f in qdf.attrs.get("filings", [])
+                if f.get("form", "").startswith("10-Q") and f.get("filed", "") > max(k10) and f["period"] in qdf.columns]
+        if not done:
+            return None
+        from yf_setup import yf
+        tk = yf().Ticker(t)
+        rv, ev = tk.revenue_estimate, tk.earnings_estimate
+        last_rev = float(df.loc["Revenue"].iloc[-1])
+        r = rv.loc["0y"] if rv is not None and "0y" in rv.index else None
+        if r is None or not r.get("yearAgoRevenue") or abs(float(r["yearAgoRevenue"]) / last_rev - 1) > 0.03:
+            return None                                # consensus year does not follow the last filed year
+        ytd = float(qdf.loc["Revenue", done].sum())
+        out = {"year": f"FY{int(str(df.columns[-1])[2:]) + 1}E", "quarters_reported": len(done), "ytd_revenue": ytd,
+               "revenue": float(r["avg"]), "revenue_growth": float(r["avg"]) / last_rev - 1,
+               "rest_revenue": float(r["avg"]) - ytd, "analysts": int(r.get("numberOfAnalysts") or 0),
+               "eps": None, "eps_year_ago": None, "eps_growth": None, "eps_analysts": 0}
+        e = ev.loc["0y"] if ev is not None and "0y" in ev.index else None
+        if e is not None and e.get("yearAgoEps") and float(e["yearAgoEps"]) > 0:
+            out.update(eps=float(e["avg"]), eps_year_ago=float(e["yearAgoEps"]),
+                       eps_growth=float(e["avg"]) / float(e["yearAgoEps"]) - 1, eps_analysts=int(e.get("numberOfAnalysts") or 0))
+        return out
+    except Exception:
+        return None
+
+
 def _analyse(source, ticker, fb, filename, period):
     """Annual: the engine as is. Quarterly (ticker only): ratios and scores on the quarter x 4
     (annualised run-rate, so ROE/turnover/days read like annual ones); statements stay as reported;
@@ -244,6 +278,8 @@ def _analyse(source, ticker, fb, filename, period):
     is_bank = df.attrs.get("kind") == "bank"
     M = B if is_bank else E                  # banks: their own ratios, flags and narrative (bank.py)
     meta["kind"] = "bank" if is_bank else "company"
+    if not q and source == "ticker" and not is_bank:
+        meta["estimate"] = cached(("est", ticker.strip().upper()), lambda: _fy_estimate(ticker.strip().upper(), df))
     if not q:
         res = M.analyse(df, name=name)
         res["data_notes"] = notes
@@ -285,7 +321,7 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
     s = res["statements"]
     return {"name": name, "synthetic": synthetic, "years": list(s.columns),
             "period": "quarter" if qoq is not None else "annual", "data_notes": res.get("data_notes", []),
-            "source": res.get("data_source", ""), "filings": res.get("filings", []), "investments": res.get("investments", {}), "qoq": frame(qoq) if qoq is not None else None,
+            "source": res.get("data_source", ""), "filings": res.get("filings", []), "investments": res.get("investments", {}), "estimate": res.get("estimate"), "qoq": frame(qoq) if qoq is not None else None,
             "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
