@@ -9,11 +9,11 @@
       desc: "Plan next year's profit from a few business levers, test bad and good years, and catch where the budget misses." },
   ];
   const META = {
-    equity: { kicker: "Project 01 · valuation", title: "Equity Research <em>Terminal</em>",
+    equity: { kicker: "", title: "Equity <em>Research</em>",
       lead: "What is this company worth, and is the share price cheap or expensive? One ticker in, a full valuation out." },
-    statements: { kicker: "Project 02 · accounting analysis", title: "Statement Analysis <em>Engine</em>",
+    statements: { kicker: "", title: "Statement <em>Analysis</em>",
       lead: "Is this business healthy? It reads the income statement, balance sheet and cash flow and tells you what looks wrong." },
-    fpa: { kicker: "Project 03 · planning", title: "FP&A Forecasting <em>Engine</em>",
+    fpa: { kicker: "", title: "FP&A <em>Forecasting</em>",
       lead: "Next year's profit plan, built from a few levers a manager controls, stress-tested, then checked against what really happened." },
     library: { kicker: "The library · 79 concepts", title: "Finance <em>Library</em>",
       lead: "Every idea the three tools use, explained like to a student, plus everything else from the original Finance KB." },
@@ -130,7 +130,7 @@
           <span class="home-lbl">Projects</span>
         </button>
         <button class="tb-title" id="brandHome" aria-label="Divit, back to projects"><span class="logo"><i></i></span></button><nav>${nav}</nav></div>
-      <header class="hero"><div class="hero-in"><div class="kicker">${m.kicker}</div><h1>${m.title}</h1><p class="lead">${m.lead}</p></div></header>
+      <header class="hero"><div class="hero-in">${m.kicker ? `<div class="kicker">${m.kicker}</div>` : ""}<h1>${m.title}</h1><p class="lead">${m.lead}</p></div></header>
       <main class="wrap" id="main"></main>`;
     heroBg = null; // the full-page 3D world (world.js) is the hero background now
     UI.$("#brandHome").onclick = () => UI.$("#back").click();
