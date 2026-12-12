@@ -16,6 +16,13 @@ YAHOO_TO_GICS = {"Technology": "Information Technology", "Financial Services": "
                  "Consumer Cyclical": "Consumer Discretionary", "Consumer Defensive": "Consumer Staples",
                  "Basic Materials": "Materials", "Communication Services": "Communication Services",
                  "Industrials": "Industrials", "Energy": "Energy", "Utilities": "Utilities", "Real Estate": "Real Estate"}
+# GICS sector -> its S&P 500 sector ETF (State Street Select Sector SPDRs)
+SECTOR_ETF = {"Information Technology": "XLK", "Financials": "XLF", "Health Care": "XLV", "Consumer Discretionary": "XLY",
+              "Consumer Staples": "XLP", "Energy": "XLE", "Industrials": "XLI", "Materials": "XLB", "Utilities": "XLU",
+              "Real Estate": "XLRE", "Communication Services": "XLC"}
+ETF_SECTOR = {v: k for k, v in SECTOR_ETF.items()}
+# QQQ = the Nasdaq-100 tech giants, spread over three GICS sectors
+STYLE_ETF = {"QQQ": ("Nasdaq-100 (tech giants)", ["Information Technology", "Communication Services", "Consumer Discretionary"])}
 
 
 def universe():
@@ -39,12 +46,31 @@ def analyse(ticker, rf=0.043, top=5):
         sector = YAHOO_TO_GICS.get(info.get("sector", ""), info.get("sector", ""))
         industry, name = info.get("industry", ""), info.get("shortName", t)
     first = (name or "").split()[0].lower()                   # skip other share classes (GOOG for GOOGL, FOX/FOXA)
-    peers = [r for r in U if r["s"] == sector and r["t"] != t and r["n"].split()[0].lower() != first]
-    tick = [t, "SPY"] + [r["t"] for r in peers]
-    px = yf().download(tick, period="2y", interval="1d", auto_adjust=True, progress=False, threads=True)["Close"]
-    if t not in px or px[t].dropna().shape[0] < 120:
+    etf = SECTOR_ETF.get(sector)
+    etfs = list(SECTOR_ETF.values()) + list(STYLE_ETF)
+    px0 = yf().download([t, "SPY"] + etfs, period="2y", interval="1d", auto_adjust=True, progress=False, threads=True)["Close"]
+    if t not in px0 or px0[t].dropna().shape[0] < 120:
         raise ValueError(f"Not enough price history for {t}")
-    R = px.pct_change(fill_method=None).iloc[1:]
+    R0 = px0.pct_change(fill_method=None).iloc[1:]
+    # which sectors the price really moves with (a company can trade like more than its official label)
+    exp = []
+    for e in etfs:
+        if e not in R0:
+            continue
+        okk = R0[t].notna() & R0[e].notna()
+        a, b = R0[t][okk], R0[e][okk]
+        exp.append({"etf": e, "name": ETF_SECTOR.get(e) or STYLE_ETF[e][0], "correlation": float(a.corr(b)),
+                    "beta": float(a.cov(b) / b.var()), "official": e == etf})
+    exp.sort(key=lambda x: -x["correlation"])
+    search = [sector]                                         # official sector + the two it moves with most
+    for x in exp[:3]:
+        for sname in ([ETF_SECTOR[x["etf"]]] if x["etf"] in ETF_SECTOR else STYLE_ETF[x["etf"]][1]):
+            if sname not in search and len(search) < 4:
+                search.append(sname)
+    peers = [r for r in U if r["s"] in search and r["t"] != t and r["n"].split()[0].lower() != first]
+    px = yf().download([r["t"] for r in peers], period="2y", interval="1d", auto_adjust=True, progress=False,
+                       threads=True)["Close"] if peers else pd.DataFrame()
+    R = pd.concat([R0, px.pct_change(fill_method=None).iloc[1:]], axis=1)
     r, m = R[t], R["SPY"]
     ok = r.notna() & m.notna()
     r2, m2 = r[ok], m[ok]
@@ -53,7 +79,7 @@ def analyse(ticker, rf=0.043, top=5):
     ret_s, ret_m = ann(r2), ann(m2)
     vol = float(r2.std() * np.sqrt(TRADING_DAYS))
     corr = float(r2.corr(m2))
-    p1 = px[t].dropna()
+    p1 = px0[t].dropna()
     one_year = float(p1.iloc[-1] / p1.iloc[-TRADING_DAYS] - 1) if len(p1) > TRADING_DAYS else None
     stats = {
         "beta": beta,                                          # 1.2 = moves 1.2% when the S&P 500 moves 1%
@@ -64,16 +90,31 @@ def analyse(ticker, rf=0.043, top=5):
         "sharpe": (ret_s - rf) / vol if vol else None,
         "max_drawdown": _max_drawdown(p1),
         "return_1y": one_year,
-        "market_return_1y": float(px["SPY"].dropna().iloc[-1] / px["SPY"].dropna().iloc[-TRADING_DAYS] - 1),
+        "market_return_1y": float(px0["SPY"].dropna().iloc[-1] / px0["SPY"].dropna().iloc[-TRADING_DAYS] - 1),
         "days": int(ok.sum()), "from": str(r2.index[0].date()), "to": str(r2.index[-1].date()), "rf": rf,
     }
+    beta_of = lambda s: (lambda x: float(x.cov(m[x.index]) / m[x.index].var()) if len(x) > 120 else None)(s[m.notna() & s.notna()])
+    pb = pd.Series({p["t"]: beta_of(R[p["t"]]) for p in peers if p["t"] in R and p["s"] == sector}).dropna()
+    stats["sector"] = {"etf": etf, "etf_beta": beta_of(R[etf]) if etf and etf in R else None,
+                       "median_beta": float(pb.median()) if len(pb) else None, "n": int(len(pb)),
+                       "beta_vs_sector": None}
+    if etf and etf in R:                                    # how the stock moves against its own sector
+        e_ = R[etf]; okk = r.notna() & e_.notna()
+        stats["sector"]["beta_vs_sector"] = float(r[okk].cov(e_[okk]) / e_[okk].var())
     corrs = R[[p["t"] for p in peers if p["t"] in R]].corrwith(r).dropna().sort_values(ascending=False)
     by_t = {p["t"]: p for p in peers}
     twins = []
-    for p, c in corrs.head(top).items():
+    seen = set()
+    for p, c in corrs.items():
+        co = by_t[p]["n"].split()[0].lower()               # one share class per company (GOOGL / GOOG)
+        if co in seen:
+            continue
+        seen.add(co)
+        if len(twins) == top:
+            break
         s = R[p][ok & R[p].notna()]
         mm = m[s.index]
-        twins.append({"ticker": p, "name": by_t[p]["n"], "industry": by_t[p]["i"], "correlation": float(c),
+        twins.append({"ticker": p, "name": by_t[p]["n"], "industry": by_t[p]["i"], "sector": by_t[p]["s"], "correlation": float(c),
                       "same_industry": by_t[p]["i"] == industry, "beta": float(s.cov(mm) / mm.var())})
     return {"ticker": t, "name": name, "sector": sector, "industry": industry, "stats": stats,
-            "twins": twins, "compared": int(corrs.shape[0])}
+            "twins": twins, "compared": int(corrs.shape[0]), "searched": search, "exposure": exp}

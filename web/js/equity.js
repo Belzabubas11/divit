@@ -182,13 +182,21 @@
           ${t("Sharpe ratio", F.n(s.sharpe, 2), `return above the ${F.pct(s.rf, 1)} risk-free rate ÷ volatility`)}
           ${t("Max drawdown", F.pct(s.max_drawdown, 0), "worst fall from a peak, 2 years", s.max_drawdown < -0.35 ? "warn" : "")}
           ${t("1-year return", F.spct(s.return_1y, 1), `S&P 500: ${F.spct(s.market_return_1y, 1)}`, s.return_1y > s.market_return_1y ? "ok" : "warn")}
-          ${t("Sector", m.sector, m.industry || "")}
+          ${(() => { const sc = s.sector || {}; return t("Sector beta", F.n(sc.etf_beta ?? sc.median_beta, 2),
+              `${m.sector}${sc.etf ? " (" + sc.etf + " ETF)" : ""} · median of ${sc.n} sector stocks ${F.n(sc.median_beta, 2)}` +
+              (sc.beta_vs_sector != null ? ` · ${m.ticker} vs its sector: ${F.n(sc.beta_vs_sector, 2)}` : "")); })()}
         </div>
-        <div class="panel" style="margin-top:14px"><div class="kicker" style="color:var(--dim)">Moves most like · ${m.compared} ${m.sector} companies in the S&amp;P 500 compared</div>
+        <div class="grid g2" style="margin-top:14px;align-items:start">
+        <div class="panel"><div class="kicker" style="color:var(--dim)">Which sectors it really moves with · official: ${m.sector}</div>
+          <table class="tbl" style="margin-top:10px"><tr><th>Sector ETF</th><th style="text-align:left">Tracks</th><th>Correlation</th><th>Beta to it</th></tr>
+          ${(m.exposure || []).slice(0, 6).map(x => `<tr><td><b>${x.etf}</b></td><td style="text-align:left;font-family:var(--sans)">${x.name}${x.official ? " · <span class='up'>official sector</span>" : ""}</td>
+            <td>${F.n(x.correlation, 2)}</td><td>${F.n(x.beta, 2)}</td></tr>`).join("")}</table>
+          <p class="note">A company can trade like more than its official label: GICS puts Alphabet and Meta in Communication Services and Amazon in Consumer Discretionary, yet all move with the tech giants (QQQ). A sector ETF that holds a lot of the stock itself scores higher partly for that reason.</p></div>
+        <div class="panel"><div class="kicker" style="color:var(--dim)">Moves most like · ${m.compared} S&amp;P 500 companies compared in ${(m.searched || [m.sector]).join(", ")}</div>
           <table class="tbl" style="margin-top:10px"><tr><th>Company</th><th style="text-align:left">Industry</th><th>Correlation</th><th>Beta</th></tr>
-          ${m.twins.map(w => `<tr><td><b>${w.ticker}</b> · ${w.name}</td><td style="text-align:left;font-family:var(--sans)">${w.industry}${w.same_industry ? " · <span class='up'>same industry</span>" : ""}</td>
+          ${m.twins.map(w => `<tr><td><b>${w.ticker}</b> · ${w.name}</td><td style="text-align:left;font-family:var(--sans)">${w.industry}${w.same_industry ? " · <span class='up'>same industry</span>" : w.sector !== m.sector ? ` · <span style="color:var(--dim)">${w.sector}</span>` : ""}</td>
             <td>${F.n(w.correlation, 2)}</td><td>${F.n(w.beta, 2)}</td></tr>`).join("")}</table>
-          <p class="note">Correlation of daily returns, ${s.from} to ${s.to}: 1 = always move together, 0 = unrelated. Above 0.6 is a close twin.</p></div>`;
+          <p class="note">Correlation of daily returns, ${s.from} to ${s.to}: 1 = always move together, 0 = unrelated. Above 0.6 is a close twin.</p></div></div>`;
       const b = UI.$("#twinpeers");
       if (b) { b.disabled = false; b.onclick = () => { S.peers = m.twins.slice(0, 4).map(w => w.ticker).join(","); const pe = UI.$("#pe"); if (pe) pe.value = S.peers; run(true); }; }
     } catch (e) { el.innerHTML = UI.err(e); }
