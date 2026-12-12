@@ -74,6 +74,8 @@ def from_statements(inc, bs, cf, verbose=True, quarterly=False):
     out.columns = [f"Q{(c.month - 1) // 3 + 1} {c.year}" if quarterly else f"FY{c.year}" for c in out.columns]
     # Yahoo's oldest year is often half-empty: drop years with blanks, keep the clean recent ones
     clean = out.loc[:, out.notna().all()]
+    gaps = {c: [r for r in out.index if pd.isna(out.loc[r, c])] for c in out.columns if c not in clean.columns}
+    clean.attrs["notes"] = [f"{c} left out: Yahoo has no {', '.join(r)}" for c, r in gaps.items()]
     if verbose and clean.shape[1] < out.shape[1]:
         print("NOTE: dropped years with blank rows:", [c for c in out.columns if c not in clean.columns])
     if verbose and missing:

@@ -94,6 +94,7 @@
         <div class="panel ${d.flags.length ? "" : "glow"}"><div class="kicker" style="color:var(--dim)">Analyst note</div>
           <p style="line-height:1.65;color:#ead9c6">${d.narrative}</p>
           ${d.flags.length ? d.flags.map(f => `<div class="flag">${f}</div>`).join("") : `<div class="okmsg">No rule fired. Still read the notes to the accounts.</div>`}
+          ${(d.data_notes || []).map(n => `<p class="note">ⓘ ${n}</p>`).join("")}
           ${d.balance.length ? `<div class="flag">Balance check: ${d.balance.join("; ")}</div>` : `<p class="note">✓ ${UI.lib("balance-check", "Balance check")}: assets = liabilities + equity in every year.</p>`}</div>
       </section>
       <section class="blk fade-in grid g3">

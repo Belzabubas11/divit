@@ -159,8 +159,10 @@ def _analyse(source, ticker, fb, filename, period):
     growth both vs the same quarter a year earlier (YoY) and vs the previous quarter (QoQ)."""
     q = period == "quarter" and source == "ticker"
     df, name, synthetic = _statements(source, ticker, fb, filename, quarterly=q)
+    notes = list(getattr(df, "attrs", {}).get("notes", []))
     if not q:
         res = E.analyse(df, name=name)
+        res["data_notes"] = notes
         return res, name, synthetic, None
     df = E.validate(df)
     ann = df.copy()
@@ -179,6 +181,7 @@ def _analyse(source, ticker, fb, filename, period):
     rev_yoy = res["yoy"].loc["Revenue"].iloc[-1]
     res["cagr"] = {"Revenue": rev_yoy, "Net Income": res["yoy"].loc["Net Income"].iloc[-1]}
     res["narrative"] = E.narrative(name, res).replace("grew revenue at ", "grew revenue ", 1).replace(" a year,", " year on year,", 1)
+    res["data_notes"] = notes
     return res, name, synthetic, qoq
 
 
@@ -192,7 +195,7 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
         raise HTTPException(422, f"Engine stopped: {e}")
     s = res["statements"]
     return {"name": name, "synthetic": synthetic, "years": list(s.columns),
-            "period": "quarter" if qoq is not None else "annual", "qoq": frame(qoq) if qoq is not None else None,
+            "period": "quarter" if qoq is not None else "annual", "data_notes": res.get("data_notes", []), "qoq": frame(qoq) if qoq is not None else None,
             "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
