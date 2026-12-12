@@ -57,6 +57,18 @@ def from_statements(inc, bs, cf, verbose=True, quarterly=False):
         out.loc["Total Liabilities"] = out.loc["Total Liabilities"].combine_first(out.loc["Total Assets"] - teq)
         if "Total Liabilities" in missing and out.loc["Total Liabilities"].notna().any():
             missing.remove("Total Liabilities")
+    # total debt = long-term + current debt (both incl. leases), only where Yahoo leaves the total blank
+    rebuilt = []
+    if out.loc["Total Debt"].isna().any():
+        lt = next((bs.loc[n, years].astype(float) for n in ["Long Term Debt And Capital Lease Obligation", "Long Term Debt"] if n in bs.index), None)
+        if lt is not None:
+            cur = next((bs.loc[n, years].astype(float) for n in ["Current Debt And Capital Lease Obligation", "Current Debt"] if n in bs.index), 0)
+            parts = lt + (cur.fillna(0) if isinstance(cur, pd.Series) else 0)
+            gap = out.loc["Total Debt"].isna() & lt.notna()
+            out.loc["Total Debt"] = out.loc["Total Debt"].where(~gap, parts)
+            rebuilt = list(gap[gap].index)
+            if "Total Debt" in missing and out.loc["Total Debt"].notna().any():
+                missing.remove("Total Debt")
     # Yahoo's "Total Liabilities Net Minority Interest" excludes non-controlling interest, so
     # assets != liabilities + shareholders' equity. Treat NCI as a non-shareholder claim.
     if "Minority Interest" in bs.index:
@@ -76,6 +88,9 @@ def from_statements(inc, bs, cf, verbose=True, quarterly=False):
     clean = out.loc[:, out.notna().all()]
     gaps = {c: [r for r in out.index if pd.isna(out.loc[r, c])] for c in out.columns if c not in clean.columns}
     clean.attrs["notes"] = [f"{c} left out: Yahoo has no {', '.join(r)}" for c, r in gaps.items()]
+    lab = lambda c: f"Q{(c.month - 1) // 3 + 1} {c.year}" if quarterly else f"FY{c.year}"
+    if rebuilt:
+        clean.attrs["notes"].append("Total debt rebuilt from long-term + current debt for " + ", ".join(lab(c) for c in rebuilt))
     if verbose and clean.shape[1] < out.shape[1]:
         print("NOTE: dropped years with blank rows:", [c for c in out.columns if c not in clean.columns])
     if verbose and missing:
