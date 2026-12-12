@@ -85,7 +85,7 @@
              : UI.tile(UI.lib("growth-cagr", "Revenue CAGR"), F.pct(d.cagr.Revenue, 1), "a year, " + yrs.length + " years")}
           ${UI.tile(UI.lib("leverage-ratios", "Equity / assets"), F.pct(r("Equity/Assets"), 1), "capital cushion", r("Equity/Assets") < 0.06 ? "warn" : "")}`
         : (() => {                                   // the six numbers an analyst reads first
-          const B = Q ? YA : P;                        // quarterly: vs the same quarter a year earlier; annual: vs the year before
+          const B = P;                                 // quarterly: vs the quarter before; annual: vs the year before
           const est = !Q && d.estimate;                // annual: the year in progress, actual quarters + analyst consensus
           const om = y => s("Operating Income", y) / s("Revenue", y);
           const fcf = y => s("Operating Cash Flow", y) - s("Capex", y);
@@ -96,20 +96,52 @@
           const inv = (d.investments || {})[L] || 0;  // marketable securities count as cash here
           const nc = s("Cash", L) + inv - s("Total Debt", L);
           const vs = B ? `${L} vs ${B}` : "needs an earlier period";
-          return `<div class="grid g3">
-          ${est && est.revenue_growth != null
-            ? UI.tile(UI.lib("growth-cagr", "Revenue growth · " + est.year), F.spct(est.revenue_growth, 1),
-                `${est.year} vs ${L} · ${est.quarters_reported} quarter${est.quarters_reported > 1 ? "s" : ""} actual ${F.big(est.ytd_revenue)} + consensus for the rest ${F.big(est.rest_revenue)} · ${est.analysts} analysts`,
-                est.revenue_growth < 0 ? "warn" : est.revenue_growth > 0.1 ? "ok" : "")
-            : UI.tile(UI.lib("growth-cagr", "Revenue growth"), F.spct(g, 1), vs + (Q ? ` · vs ${P}: ${F.spct(s("Revenue", L) / s("Revenue", P) - 1, 1)}` : ` · ${F.pct(d.cagr.Revenue, 1)} a year ${lbl(yrs[0])}–${lbl(L)}`), g < 0 ? "warn" : g > 0.1 ? "ok" : "")}
-          ${UI.tile(UI.lib("profitability-ratios", "Operating margin"), F.pct(om(L), 1), dm == null ? "operating profit ÷ revenue" : `${dm >= 0 ? "+" : "−"}${Math.abs(dm).toFixed(1)} pts vs ${B}`, dm < -2 ? "warn" : dm > 1 ? "ok" : "")}
-          ${UI.tile(UI.lib("the-cash-flow-statement", "Free cash flow"), F.big(fcf(L)), `${F.pct(fcf(L) / s("Revenue", L), 1)} of revenue · operating cash − capex`, fcf(L) < 0 ? "warn hl" : "")}
-          ${est && est.eps_growth != null
-            ? UI.tile(UI.lib("p-e-ev-ebitda", "EPS growth · " + est.year), F.spct(est.eps_growth, 1),
-                `consensus $${F.n(est.eps, 2)} a share vs $${F.n(est.eps_year_ago, 2)} in ${L} · ${est.eps_analysts} analysts`, est.eps_growth < 0 ? "warn" : est.eps_growth > 0.1 ? "ok" : "")
-            : UI.tile(UI.lib("p-e-ev-ebitda", "EPS growth"), eg == null ? "—" : F.spct(eg, 1), `≈ $${F.n(eps(L), 2)} a share vs $${B ? F.n(eps(B), 2) : "—"}` + ([L, B].filter(y => y && s("Net Income", y) > 1.2 * s("Operating Income", y)).map(y => ` · ${y} net income was far above operating profit: one-off gains, e.g. on investments`)[0] || " · net income ÷ shares"), eg < 0 ? "warn" : eg > 0.1 ? "ok" : "")}
-          ${UI.tile(UI.lib("profitability-ratios", "Return on equity"), F.pct(r("ROE"), 1), "net income ÷ equity" + (Q ? " · annualised" : ""), r("ROE") >= 0.15 ? "ok" : r("ROE") < 0.05 ? "warn" : "")}
-          ${UI.tile(UI.lib("leverage-ratios", nc >= 0 ? "Net cash" : "Net debt"), F.big(Math.abs(nc)), `cash ${F.big(s("Cash", L))}${inv ? " + investments " + F.big(inv) : ""} − debt ${F.big(s("Total Debt", L))}`, nc >= 0 ? "ok" : -nc > 3 * Math.max(s("Operating Income", L) * (Q ? 4 : 1), 1) ? "warn" : "")}`;
+          const rng = a => a[0].slice(-4) === a[1].slice(-4) ? `${a[0].slice(0, 2)}–${a[1]}` : `${a[0]}–${a[1]}`;
+          const tiles = [];
+          // 1 · revenue growth
+          if (est && est.revenue_growth != null)
+            tiles.push(UI.tile(UI.lib("growth-cagr", `Revenue growth · ${est.year} projected`), F.spct(est.revenue_growth, 1),
+              `${est.year} projected vs ${L}: ${rng(est.quarters)} actual ${F.big(est.ytd_revenue)} + analyst consensus ${F.big(est.rest_revenue)} (${est.analysts} analysts)` +
+              (est.last_q_ya ? ` · ${est.last_q} vs ${est.last_q_ya}: ${F.spct(est.last_q_growth, 1)}` : ""),
+              est.revenue_growth < 0 ? "warn" : est.revenue_growth > 0.1 ? "ok" : ""));
+          else if (est && est.prev_revenue)
+            tiles.push(UI.tile(UI.lib("growth-cagr", `Revenue growth · ${est.year} so far`), F.spct(est.ytd_revenue / est.prev_revenue - 1, 1),
+              `${rng(est.quarters)} vs ${rng(est.quarters_prev)} · no analyst projection available` +
+              (est.last_q_ya ? ` · ${est.last_q} vs ${est.last_q_ya}: ${F.spct(est.last_q_growth, 1)}` : ""), est.ytd_revenue < est.prev_revenue ? "warn" : ""));
+          else
+            tiles.push(UI.tile(UI.lib("growth-cagr", "Revenue growth"), F.spct(g, 1),
+              vs + (Q ? (YA ? ` · vs ${YA}: ${F.spct(d.cagr.Revenue, 1)}` : "") : ` · ${F.pct(d.cagr.Revenue, 1)} a year ${lbl(yrs[0])}–${lbl(L)}`), g < 0 ? "warn" : g > 0.1 ? "ok" : ""));
+          // 2 · operating margin
+          if (est && est.prev_revenue) {
+            const m1 = est.ytd_op / est.ytd_revenue, m0 = est.prev_op / est.prev_revenue, dd = (m1 - m0) * 100;
+            tiles.push(UI.tile(UI.lib("profitability-ratios", `Operating margin · ${est.year} so far`), F.pct(m1, 1),
+              `${rng(est.quarters)}: ${dd >= 0 ? "+" : "−"}${Math.abs(dd).toFixed(1)} pts vs ${rng(est.quarters_prev)}`, dd < -2 ? "warn" : dd > 1 ? "ok" : ""));
+          } else
+            tiles.push(UI.tile(UI.lib("profitability-ratios", "Operating margin"), F.pct(om(L), 1), dm == null ? "operating profit ÷ revenue" : `${dm >= 0 ? "+" : "−"}${Math.abs(dm).toFixed(1)} pts vs ${B}`, dm < -2 ? "warn" : dm > 1 ? "ok" : ""));
+          // 3 · free cash flow
+          if (est && est.prev_revenue)
+            tiles.push(UI.tile(UI.lib("the-cash-flow-statement", `Free cash flow · ${est.year} so far`), F.big(est.ytd_fcf),
+              `${rng(est.quarters)} · ${F.pct(est.ytd_fcf / est.ytd_revenue, 1)} of revenue · ${F.big(est.prev_fcf)} in ${rng(est.quarters_prev)}`, est.ytd_fcf < 0 ? "warn hl" : ""));
+          else
+            tiles.push(UI.tile(UI.lib("the-cash-flow-statement", "Free cash flow"), F.big(fcf(L)), `${F.pct(fcf(L) / s("Revenue", L), 1)} of revenue · operating cash − capex`, fcf(L) < 0 ? "warn hl" : ""));
+          // 4 · EPS growth
+          if (est && est.eps_growth != null)
+            tiles.push(UI.tile(UI.lib("p-e-ev-ebitda", `EPS growth · ${est.year} projected`), F.spct(est.eps_growth, 1),
+              `analyst consensus $${F.n(est.eps, 2)} a share vs $${F.n(est.eps_year_ago, 2)} in ${L} (${est.eps_analysts} analysts)` + (est.one_off ? " · this year includes one-off gains (net income far above operating profit)" : ""), est.eps_growth < 0 ? "warn" : est.eps_growth > 0.1 ? "ok" : ""));
+          else if (est && est.prev_eps > 0)
+            tiles.push(UI.tile(UI.lib("p-e-ev-ebitda", `EPS growth · ${est.year} so far`), F.spct(est.ytd_eps / est.prev_eps - 1, 1),
+              `≈ $${F.n(est.ytd_eps, 2)} a share in ${rng(est.quarters)} vs $${F.n(est.prev_eps, 2)}` +
+              (est.one_off ? " · net income was far above operating profit: one-off gains, e.g. on investments" : " · net income ÷ shares"),
+              est.ytd_eps < est.prev_eps ? "warn" : ""));
+          else
+            tiles.push(UI.tile(UI.lib("p-e-ev-ebitda", "EPS growth"), eg == null ? "—" : F.spct(eg, 1), `≈ $${F.n(eps(L), 2)} a share vs $${B ? F.n(eps(B), 2) : "—"}` + ([L, B].filter(y => y && s("Net Income", y) > 1.2 * s("Operating Income", y)).map(y => ` · ${y} net income was far above operating profit: one-off gains, e.g. on investments`)[0] || " · net income ÷ shares"), eg < 0 ? "warn" : eg > 0.1 ? "ok" : ""));
+          // 5 · return on equity
+          tiles.push(UI.tile(UI.lib("profitability-ratios", "Return on equity"), F.pct(r("ROE"), 1), "net income ÷ equity" + (Q ? " · annualised" : ` · ${L}`), r("ROE") >= 0.15 ? "ok" : r("ROE") < 0.05 ? "warn" : ""));
+          // 6 · net cash: the latest balance sheet
+          const NC = est ? est.net_cash : nc, cs = est ? est.cash : s("Cash", L), iv = est ? est.investments : inv, db = est ? est.debt : s("Total Debt", L);
+          tiles.push(UI.tile(UI.lib("leverage-ratios", NC >= 0 ? "Net cash" : "Net debt"), F.big(Math.abs(NC)),
+            `${est ? "at " + est.last_q + " · " : ""}cash ${F.big(cs)}${iv ? " + investments " + F.big(iv) : ""} − debt ${F.big(db)}`, NC >= 0 ? "ok" : ""));
+          return `<div class="grid g3">${tiles.join("")}`;
         })()}
         </div>
       </section>

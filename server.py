@@ -247,17 +247,39 @@ def _fy_estimate(t, df):
                 break
         if not done:
             return None
-        from yf_setup import yf
-        tk = yf().Ticker(t)
-        rv, ev = tk.revenue_estimate, tk.earnings_estimate
-        r = rv.loc["0y"] if rv is not None and "0y" in rv.index else None
-        if r is None or not r.get("yearAgoRevenue") or abs(float(r["yearAgoRevenue"]) / last_rev - 1) > 0.03:
-            return None                                # consensus year does not follow the last filed year
-        ytd = float(qdf.loc["Revenue", done].sum())
-        out = {"year": f"FY{int(str(df.columns[-1])[2:]) + 1}E", "quarters_reported": len(done), "ytd_revenue": ytd,
-               "revenue": float(r["avg"]), "revenue_growth": float(r["avg"]) / last_rev - 1,
-               "rest_revenue": float(r["avg"]) - ytd, "analysts": int(r.get("numberOfAnalysts") or 0),
+        n = len(qdf.columns)
+        prev = list(qdf.columns[n - 4 - len(done): n - 4])            # the same quarters a year earlier
+        sm = lambda row, cols: float(qdf.loc[row, cols].astype(float).sum())
+        L = qdf.columns[-1]
+        inv = qdf.attrs.get("investments", {}).get(L, 0.0)
+        ytd = sm("Revenue", done)
+        out = {"year": f"FY{int(str(df.columns[-1])[2:]) + 1}", "quarters_reported": len(done),
+               "quarters": [done[0], done[-1]], "quarters_prev": [prev[0], prev[-1]] if prev else None,
+               "ytd_revenue": ytd, "ytd_op": sm("Operating Income", done), "ytd_fcf": sm("Operating Cash Flow", done) - sm("Capex", done),
+               "prev_revenue": sm("Revenue", prev) if prev else None, "prev_op": sm("Operating Income", prev) if prev else None,
+               "prev_fcf": sm("Operating Cash Flow", prev) - sm("Capex", prev) if prev else None,
+               "ytd_eps": float((qdf.loc["Net Income", done] / qdf.loc["Shares", done]).sum()),
+               "prev_eps": float((qdf.loc["Net Income", prev] / qdf.loc["Shares", prev]).sum()) if prev else None,
+               "one_off": bool(sm("Net Income", done) > 1.2 * sm("Operating Income", done)
+                               or (prev and sm("Net Income", prev) > 1.2 * sm("Operating Income", prev))),
+               "last_q": L, "last_q_ya": qdf.columns[-5] if n >= 5 else None,
+               "last_q_growth": float(qdf.loc["Revenue", L] / qdf.loc["Revenue", qdf.columns[-5]] - 1) if n >= 5 else None,
+               "net_cash": float(qdf.loc["Cash", L]) + inv - float(qdf.loc["Total Debt", L]),
+               "cash": float(qdf.loc["Cash", L]), "investments": inv, "debt": float(qdf.loc["Total Debt", L]),
+               "revenue": None, "revenue_growth": None, "rest_revenue": None, "analysts": 0,
                "eps": None, "eps_year_ago": None, "eps_growth": None, "eps_analysts": 0}
+        try:                                             # analyst consensus for the full year (Yahoo)
+            from yf_setup import yf
+            tk = yf().Ticker(t)
+            rv, ev = tk.revenue_estimate, tk.earnings_estimate
+        except Exception:
+            return out
+        r = rv.loc["0y"] if rv is not None and "0y" in rv.index else None
+        if r is not None and r.get("yearAgoRevenue") and abs(float(r["yearAgoRevenue"]) / last_rev - 1) <= 0.03:
+            out.update(revenue=float(r["avg"]), revenue_growth=float(r["avg"]) / last_rev - 1,
+                       rest_revenue=float(r["avg"]) - ytd, analysts=int(r.get("numberOfAnalysts") or 0))
+        else:
+            return out                                   # consensus year does not follow the last filed year
         e = ev.loc["0y"] if ev is not None and "0y" in ev.index else None
         if e is not None and e.get("yearAgoEps") and float(e["yearAgoEps"]) > 0:
             out.update(eps=float(e["avg"]), eps_year_ago=float(e["yearAgoEps"]),

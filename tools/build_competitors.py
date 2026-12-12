@@ -24,7 +24,7 @@ from yf_setup import yf  # noqa: E402
 
 CACHE = os.path.join(ROOT, ".cache", "profiles.json")
 MIN_CAP = 50e6
-W_SAME_INDUSTRY, W_SAME_SECTOR, W_SIZE = 0.10, 0.03, 0.20
+W_SAME_INDUSTRY, W_SAME_SECTOR, W_SIZE = 0.20, 0.03, 0.10   # tuned on the known-rival check
 BAD = re.compile(r"\b(warrants?|units?|rights?|preferred|notes due|debentures|subordinated|"
                  r"depositary shares, each representing)\b", re.I)
 STOP = set("""a an the and or of in on at to for from by with as is are was were be been its it their this that these those
@@ -74,7 +74,7 @@ def profiles(tickers):
                 time.sleep(2 + k * 3)
         return t, None
 
-    with ThreadPoolExecutor(10) as ex:
+    with ThreadPoolExecutor(4) as ex:            # gentle: Yahoo rate-limits bursts
         for k, (t, p) in enumerate(ex.map(one, todo), 1):
             if p is not None:
                 cache[t] = p
