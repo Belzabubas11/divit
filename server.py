@@ -25,6 +25,7 @@ import engine as E                         # noqa: E402
 import yf_loader                           # noqa: E402
 import sec_loader                          # noqa: E402
 import bank as B                           # noqa: E402
+import market_stats                        # noqa: E402
 import fpa as F                            # noqa: E402
 from excel_model import build_workbook     # noqa: E402
 
@@ -84,6 +85,16 @@ def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta):
         tear = T.tear_sheet(c, a, path=False)   # no disk write: hosts are read-only
         assumptions = {k: {"value": v, "source": s} for k, (v, s) in T.assumptions().items()}
     return c, pe, a, warns, tear, assumptions, path
+
+
+@app.get("/api/equity/moves")
+def equity_moves(ticker: str = "GOOGL"):
+    """Beta, alpha, volatility vs the S&P 500 and the sector companies whose prices move most alike."""
+    t = ticker.strip().upper()
+    try:
+        return cached(("moves", t), lambda: market_stats.analyse(t, rf=T.RF))
+    except Exception as e:
+        raise HTTPException(422, f"Could not measure price moves: {e}")
 
 
 @app.get("/api/equity")

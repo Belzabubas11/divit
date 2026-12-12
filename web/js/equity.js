@@ -125,6 +125,12 @@
         <div class="panel scroll-x live" id="comps"></div>
       </section>
 
+      ${d.synthetic ? "" : `<section class="blk fade-in">
+        <div class="blk-h"><h2>How the share price moves</h2><span class="sub">vs the S&amp;P 500 (SPY) · 2 years of daily prices</span>
+          <span class="right"><button class="btn" id="twinpeers" disabled>Use as peers</button></span></div>
+        <div id="moves">${UI.loading("Comparing daily price moves")}</div>
+      </section>`}
+
       <section class="blk fade-in">
         <div class="blk-h"><h2>Analyst note</h2><span class="sub">the one-page summary a recruiter reads</span>
           <span class="right" style="display:flex;gap:8px"><button class="btn" id="mdl">Note (.md)</button><button class="btn primary" id="xl">Excel model ↓</button></span></div>
@@ -158,6 +164,34 @@
 
     drawChart(d);
     update(d);
+    if (!d.synthetic) moves(d);
+  }
+
+  async function moves(d) {
+    const el = UI.$("#moves"); if (!el) return;
+    try {
+      const m = await UI.api("/api/equity/moves?ticker=" + encodeURIComponent(d.ticker));
+      if (!UI.$("#moves") || last?.ticker !== m.ticker) return;
+      const s = m.stats;
+      const t = (label, v, sub, cls = "") => UI.tile(label, v, sub, cls);
+      el.innerHTML = `<div class="grid g4">
+          ${t("Beta", F.n(s.beta, 2), `moves ${F.n(s.beta, 2)}% when the S&P 500 moves 1%` + (d.beta ? ` · Yahoo 5-year monthly: ${F.n(d.beta, 2)}` : ""))}
+          ${t("Alpha", F.spct(s.alpha, 1), "a year on average over 2 years, beyond what beta explains (Jensen)", s.alpha > 0 ? "ok" : "warn")}
+          ${t("Correlation", F.n(s.correlation, 2), `${F.pct(s.r_squared, 0)} of daily moves explained by the market`)}
+          ${t("Volatility", F.pct(s.volatility, 0), "a year (standard deviation)")}
+          ${t("Sharpe ratio", F.n(s.sharpe, 2), `return above the ${F.pct(s.rf, 1)} risk-free rate ÷ volatility`)}
+          ${t("Max drawdown", F.pct(s.max_drawdown, 0), "worst fall from a peak, 2 years", s.max_drawdown < -0.35 ? "warn" : "")}
+          ${t("1-year return", F.spct(s.return_1y, 1), `S&P 500: ${F.spct(s.market_return_1y, 1)}`, s.return_1y > s.market_return_1y ? "ok" : "warn")}
+          ${t("Sector", m.sector, m.industry || "")}
+        </div>
+        <div class="panel" style="margin-top:14px"><div class="kicker" style="color:var(--dim)">Moves most like · ${m.compared} ${m.sector} companies in the S&amp;P 500 compared</div>
+          <table class="tbl" style="margin-top:10px"><tr><th>Company</th><th style="text-align:left">Industry</th><th>Correlation</th><th>Beta</th></tr>
+          ${m.twins.map(w => `<tr><td><b>${w.ticker}</b> · ${w.name}</td><td style="text-align:left;font-family:var(--sans)">${w.industry}${w.same_industry ? " · <span class='up'>same industry</span>" : ""}</td>
+            <td>${F.n(w.correlation, 2)}</td><td>${F.n(w.beta, 2)}</td></tr>`).join("")}</table>
+          <p class="note">Correlation of daily returns, ${s.from} to ${s.to}: 1 = always move together, 0 = unrelated. Above 0.6 is a close twin.</p></div>`;
+      const b = UI.$("#twinpeers");
+      if (b) { b.disabled = false; b.onclick = () => { S.peers = m.twins.slice(0, 4).map(w => w.ticker).join(","); const pe = UI.$("#pe"); if (pe) pe.value = S.peers; run(true); }; }
+    } catch (e) { el.innerHTML = UI.err(e); }
   }
 
   const cur_ = dl => dl.k === "beta" ? (S.beta || dataBeta || 1) : S[dl.k];

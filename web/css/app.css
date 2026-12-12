@@ -306,6 +306,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 .pill.statements { background: rgba(224, 127, 80, .18); color: var(--cinnamon); }
 .pill.fpa { background: rgba(185, 199, 125, .2); color: var(--pistachio); }
 .pill.beyond { background: rgba(241, 214, 162, .15); color: var(--vanilla); }
+.pill.etfs { background: rgba(130, 190, 220, .16); color: #9fd0e6; }
 .pill.new { background: rgba(245, 233, 218, .12); color: var(--cream); }
 .libgroup { margin-bottom: 34px; }
 .libgroup > h3 { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 0 0 4px; }
