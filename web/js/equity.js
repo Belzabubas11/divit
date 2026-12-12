@@ -30,12 +30,6 @@
 
   function render(root) {
     root.innerHTML = `
-      <section class="blk">${UI.explain("A one-click equity analyst",
-        "Analysts answer one question: what is this company worth per share, compared with the price today? This tool does it three ways — " +
-        UI.lib("discounted-cash-flow-dcf", "DCF") + " (future cash in today's money), " + UI.lib("comparable-company-analysis", "peer multiples") +
-        " (what similar companies trade at) and a " + UI.lib("reverse-dcf", "reverse DCF") + " (what growth the price already assumes).",
-        ["Type a ticker and 2–4 similar companies", "It pulls price history and statements from Yahoo Finance",
-          "You set the assumptions on the dials", "It values the company and writes a one-page note + Excel model"])}</section>
       <section class="blk"><div class="panel glow" style="display:grid;grid-template-columns:160px 1fr auto auto;gap:12px;align-items:end">
         <div class="field"><label>Ticker</label><input class="input mono" id="tk" value="${S.ticker}"></div>
         <div class="field"><label>Peers (comma-separated)</label><input class="input mono" id="pe" value="${S.peers}"></div>
