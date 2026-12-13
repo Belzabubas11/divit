@@ -67,7 +67,7 @@ def frame(df, fmt=None):
 
 
 # =========================================================== Equity Research Terminal
-def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr=0.0):
+def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr=0.0, margin_lr=0.0):
     if offline:
         c, pe = T.synthetic_company(), T.synthetic_peers()
     else:
@@ -82,6 +82,7 @@ def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_l
         c["fcf0"] = c["fcf_normalised"]
     if beta and beta > 0:
         c["beta"] = beta
+    T.fix_negative_fcf(c, pe, margin_lr)          # negative cash flow: before working capital, or a margin path
     warns = T.check_inputs(c)
     dg0, dfade, gsrc = T.default_growth(c)
     c["growth_default"] = {"g0": dg0, "fade": dfade, "source": gsrc}
@@ -143,11 +144,11 @@ def _peers(tk, peers, offline):
 @app.get("/api/equity")
 def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
            erp: float = 0.05, g: float = 0.025, g0: float = -1.0, fade: float = -1.0, fcf_basis: str = "normalised",
-           beta: float = 0.0, roe_lr: float = 0.0):
+           beta: float = 0.0, roe_lr: float = 0.0, margin_lr: float = 0.0):
     tk = ticker.strip().upper()
     pl = _peers(tk, peers, offline)
     try:
-        c, pe, a, warns, tear, assumptions, path = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr)
+        c, pe, a, warns, tear, assumptions, path = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr, margin_lr)
     except Exception as e:
         raise HTTPException(422, f"Could not value {tk}: {e}")
     o = c["ohlc"].dropna()
@@ -174,6 +175,7 @@ def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: fl
         "growth_default": c.get("growth_default"), "flow_basis": c.get("flow_basis", ""),
         "fcf_options": {"latest": num(c.get("fcf_latest")), "normalised": num(c.get("fcf_normalised")),
                         "margins": [float(x) for x in c.get("fcf_margins", [])]},
+        "fcf_mode": c.get("fcf_mode"),
         "bank": {"roe": num(a.get("roe")), "roe_lr": num(a.get("roe_lr")), "roe_lr_default": num(a.get("roe_lr_default")),
                  "implied_roe": num(a.get("implied_roe")), "book_value": num(a.get("book_value")),
                  "roe_path": [float(x) for x in a["dcf"].get("roe_path", [])]} if a.get("kind") == "bank" else None,
@@ -183,10 +185,10 @@ def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: fl
 @app.get("/api/equity/excel")
 def equity_excel(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
                  erp: float = 0.05, g: float = 0.025, g0: float = -1.0, fade: float = -1.0, fcf_basis: str = "normalised",
-                 beta: float = 0.0, roe_lr: float = 0.0):
+                 beta: float = 0.0, roe_lr: float = 0.0, margin_lr: float = 0.0):
     tk = ticker.strip().upper()
     pl = _peers(tk, peers, offline)
-    c, pe, a, *_ = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr)
+    c, pe, a, *_ = _equity(tk, pl, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr, margin_lr)
     buf = io.BytesIO()
     with LOCK:
         T.RF, T.ERP, T.G_TERM = rf, erp, g

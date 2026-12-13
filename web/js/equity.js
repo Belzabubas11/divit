@@ -22,13 +22,14 @@
     { k: "g", name: "Terminal growth", lib: "perpetuity-gordon-growth-model", min: 0, max: 0.04, step: 0.0025, fmt: v => F.pct(v, 2),
       means: "Growth forever after year 5. Keep it at or below long-run GDP growth (~2–3%)." },
   ];
-  const SRC = { roe_lr: "default: half of today's edge lasts", rf: "FRED 10y Treasury · placeholder, date it", erp: "Damodaran implied ERP · placeholder", g: "≤ long-run nominal GDP",
+  const SRC = { margin_lr: "default: competitors' median", roe_lr: "default: half of today's edge lasts", rf: "FRED 10y Treasury · placeholder, date it", erp: "Damodaran implied ERP · placeholder", g: "≤ long-run nominal GDP",
     g0: "analyst assumption", fade: "analyst assumption", beta: "Yahoo 5y monthly beta" };
 
   function qs(extra = {}) {
     const p = { ticker: S.ticker, peers: S.peers, offline: S.offline, rf: S.rf, erp: S.erp, g: S.g, g0: S.g0, fade: S.fade,
       fcf_basis: S.fcf_basis, beta: S.beta || 0, ...extra };
     if (S.roe_lr) p.roe_lr = S.roe_lr;
+    if (S.margin_lr) p.margin_lr = S.margin_lr;
     return new URLSearchParams(p).toString();
   }
 
@@ -62,7 +63,7 @@
   }
 
   async function research(t, manual) {
-    S.ticker = t; S.beta = 0; dataBeta = null; S.roe_lr = 0; S.g0 = -1; S.fade = -1;
+    S.ticker = t; S.beta = 0; dataBeta = null; S.roe_lr = 0; S.margin_lr = 0; S.g0 = -1; S.fade = -1;
     const out = UI.$("#eq"); const my = ++req;
     if (manual || compFor === t) {                // same company: use the rows as typed
       const typed = UI.$$("#comp .cp").map(i => i.value.trim().toUpperCase()).filter(Boolean);
@@ -199,9 +200,10 @@
       if (o.margins && o.margins.length > 1) UI.$("#fcfnote").innerHTML = `${UI.lib("free-cash-flow-base", "Why it matters")}: every forecast year grows from this number.
         Normalised = last-12-month revenue × the median free-cash-flow margin (${o.margins.map(m => F.pct(m, 0)).join(", ")}; latest first) = <b>${F.big(o.normalised)}</b>
         vs <b>${F.big(o.latest)}</b> in the last 12 months. ${d.flow_basis ? "Figures: " + d.flow_basis + "." : ""}`;
+      if (d.fcf_mode) UI.$("#fcfnote").innerHTML = `<b style="color:var(--latte)">Negative cash flow, so a different starting point:</b> ${d.fcf_mode.text}`;
       UI.$("#fixed").innerHTML = ["Tax rate", "Pre-tax cost of debt"].map(k => `<span class="chip">🔒 ${k} ${F.pct(d.assumptions[k].value, 1)} · ${d.assumptions[k].source}</span>`).join("");
     }
-    UI.$("#reset").onclick = () => { Object.assign(S, DEF); S.beta = 0; S.roe_lr = 0; dialsFor(d).forEach(dl => syncDial(UI.$(`.dial[data-k=${dl.k}]`), dl)); UI.seg(UI.$("#fcfb"), FCFB, S.fcf_basis, v => { S.fcf_basis = v; rerun(); }); rerun(); };
+    UI.$("#reset").onclick = () => { Object.assign(S, DEF); S.beta = 0; S.roe_lr = 0; S.margin_lr = 0; dialsFor(d).forEach(dl => syncDial(UI.$(`.dial[data-k=${dl.k}]`), dl)); UI.seg(UI.$("#fcfb"), FCFB, S.fcf_basis, v => { S.fcf_basis = v; rerun(); }); rerun(); };
     UI.$("#xl").onclick = () => UI.download("/api/equity/excel?" + qs(), {}, d.ticker + "_valuation.xlsx");
     UI.$("#mdl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([last.tear_sheet], { type: "text/markdown" })); a.download = last.ticker + "_tear_sheet.md"; a.click(); };
 
@@ -246,15 +248,20 @@
   const BK = () => last && last.kind === "bank";
   const FCFB = [["normalised", "Normalised"], ["latest", "Last 12 months"], ["avg3", "3-year average"]];
   // banks: growth dials act on book value, plus a long-run ROE dial (excess-return model)
-  const dialsFor = d => d.kind !== "bank" ? DIALS : [...DIALS.map(dl => dl.k === "g0"
+  const RAMP = d => d && d.fcf_mode && d.fcf_mode.mode === "ramp";
+  const dialsFor = d => d.kind !== "bank" ? (!RAMP(d) ? DIALS : [...DIALS.map(dl => dl.k === "g0"
+      ? { ...dl, name: "Next-year revenue growth", means: "No positive cash flow yet: the model grows revenue, and cash flow = revenue × margin." }
+      : dl.k === "fade" ? { ...dl, means: "How much revenue growth slows each year." } : dl),
+    { k: "margin_lr", name: "Long-run cash margin", lib: "free-cash-flow-base", min: 0.01, max: 0.4, step: 0.0025, fmt: v => F.pct(v, 1),
+      means: "Free cash flow as a share of revenue from year 5 on. The margin moves there in a straight line from today's." }]) : [...DIALS.map(dl => dl.k === "g0"
       ? { ...dl, name: "Next-year book value growth", lib: "book-value", means: "How fast the bank's book value (shareholders' equity) grows in year 1." }
       : dl.k === "fade" ? { ...dl, means: "How much book value growth slows each year." } : dl),
     { k: "roe_lr", name: "Long-run ROE", lib: "return-on-equity", min: 0, max: 0.4, step: 0.0025, fmt: v => F.pct(v, 2),
       means: "Return on equity from year 5 on. Default: half of today's edge over the cost of equity lasts; below it, ROE recovers to it." }];
   const GD = () => (last && last.growth_default) || { g0: 0.08, fade: 0.01, source: "analyst assumption" };
-  const cur_ = dl => (dl.k === "g0" || dl.k === "fade") && S[dl.k] === -1 ? GD()[dl.k] : dl.k === "beta" ? (S.beta || dataBeta || 1) : dl.k === "roe_lr" ? (S.roe_lr || (last && last.bank && last.bank.roe_lr_default) || 0.1) : S[dl.k];
+  const cur_ = dl => (dl.k === "g0" || dl.k === "fade") && S[dl.k] === -1 ? GD()[dl.k] : dl.k === "beta" ? (S.beta || dataBeta || 1) : dl.k === "roe_lr" ? (S.roe_lr || (last && last.bank && last.bank.roe_lr_default) || 0.1) : dl.k === "margin_lr" ? (S.margin_lr || (RAMP(last) && last.fcf_mode.target_default) || 0.1) : S[dl.k];
   function syncDial(el, dl) {
-    const v = cur_(dl), def = dl.k === "g0" || dl.k === "fade" ? GD()[dl.k] : dl.k === "beta" ? dataBeta : dl.k === "roe_lr" ? last && last.bank && last.bank.roe_lr_default : DEF[dl.k];
+    const v = cur_(dl), def = dl.k === "g0" || dl.k === "fade" ? GD()[dl.k] : dl.k === "beta" ? dataBeta : dl.k === "roe_lr" ? last && last.bank && last.bank.roe_lr_default : dl.k === "margin_lr" ? RAMP(last) && last.fcf_mode.target_default : DEF[dl.k];
     UI.$(".v", el).textContent = dl.fmt(v); UI.$("input", el).value = v;
     const changed = def != null && Math.abs(v - def) > 1e-9;
     el.classList.toggle("changed", changed);
@@ -270,7 +277,8 @@
     if (d.kind === "bank") return updateBank(d, up, cur, fv);
     UI.$("#tiles").innerHTML =
       UI.tile("Share price", cur + d.price.toFixed(2), d.synthetic ? "synthetic" : "last close") +
-      UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), cur + fv.toFixed(2), `<span class="${up >= 0 ? "up" : "down"}">${F.spct(up, 0)} vs price</span>`, up >= 0 ? "hl ok" : "hl warn") +
+      (fv >= 0 ? UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), cur + fv.toFixed(2), `<span class="${up >= 0 ? "up" : "down"}">${F.spct(up, 0)} vs price</span>`, up >= 0 ? "hl ok" : "hl warn")
+        : UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), "below 0", `<span class="down">cash burn before year 5 is bigger than everything after (${cur}${fv.toFixed(2)})</span>`, "hl warn")) +
       UI.tile(UI.lib("wacc", "WACC"), F.pct(d.wacc, 2), "discount rate") +
       UI.tile(UI.lib("terminal-value-share", "Terminal value share"), F.pct(d.dcf.tv_share, 0), d.dcf.tv_share > 0.75 ? "high: rests on the far future" : "of enterprise value", d.dcf.tv_share > 0.75 ? "warn" : "") +
       UI.tile(UI.lib("reverse-dcf", "Price implies growth"), F.pct(d.implied_growth, 1), "a year, for 5 years");

@@ -78,7 +78,7 @@ def fetch_live(ticker):
     return _to_price_ccy({"kind": "bank" if is_bank else "company", "sector": sector, "industry": industry,
             "common_equity": row(bs, "Common Stock Equity", "Stockholders Equity"),
             "ni_common": flows["ni_common"], "flow_basis": flows["basis"], "consensus": _consensus(t, flows["revenue"], info),
-            "fcf_margins": flows.get("margins", []),
+            "fcf_margins": flows.get("margins", []), "pre_wc_margins": flows.get("pre_wc_margins", []),
             "dividend": float(info.get("dividendRate") or 0.0),"name": info.get("shortName", ticker), "ticker": ticker, "hist": hist, "ohlc": ohlc,
             "price": float(hist.iloc[-1]), "shares": float(shares),
             "beta": float(info.get("beta") or 1.0),
@@ -110,8 +110,13 @@ def _ttm(t, info, inc, cf, row):
         fc = cf.loc["Free Cash Flow"] if "Free Cash Flow" in cf.index else None
         out["margins"] = [float(fc[c] / rv[c]) for c in sorted(inc.columns, reverse=True)[:3]
                           if rv is not None and fc is not None and c in fc.index and pd.notna(fc[c]) and pd.notna(rv[c]) and rv[c]]
+        # the same margin before working capital (Grab: a growing loan book eats the operating cash flow)
+        wc = cf.loc["Change In Working Capital"] if "Change In Working Capital" in cf.index else None
+        out["pre_wc_margins"] = [float((fc[c] - wc[c]) / rv[c]) for c in sorted(inc.columns, reverse=True)[:3]
+                                 if rv is not None and fc is not None and wc is not None and c in fc.index and c in wc.index
+                                 and pd.notna(fc[c]) and pd.notna(wc[c]) and pd.notna(rv[c]) and rv[c]]
     except Exception:
-        out["margins"] = []
+        out["margins"], out["pre_wc_margins"] = [], []
     try:
         qi, qc = t.quarterly_income_stmt, t.quarterly_cashflow
         last_fy = inc.columns.max() if not inc.empty else None
@@ -147,10 +152,15 @@ def _ttm(t, info, inc, cf, row):
         if np.isfinite(ttm["fcf0"]):
             out["fcf_hist"] = [ttm["fcf0"]] + out["fcf_hist"]
             out["ttm_fcf_margin"] = ttm["fcf0"] / q4(qi, "Total Revenue", "Operating Revenue")
+            wc4 = q4(qc, "Change In Working Capital")
+            if np.isfinite(wc4):
+                out["ttm_pre_wc_margin"] = (ttm["fcf0"] - wc4) / q4(qi, "Total Revenue", "Operating Revenue")
     except Exception:
         pass
     if "ttm_fcf_margin" in out:
         out["margins"] = [out["ttm_fcf_margin"]] + out.get("margins", [])
+    if np.isfinite(out.get("ttm_pre_wc_margin", np.nan)):
+        out["pre_wc_margins"] = [out["ttm_pre_wc_margin"]] + out.get("pre_wc_margins", [])
     return out
 
 
@@ -162,6 +172,52 @@ def normalised_fcf(c):
     if len(m) < 2 or not np.isfinite(c.get("revenue", np.nan)):
         return c["fcf0"]
     return float(np.median(m) * c["revenue"])
+
+
+def peer_fcf_margin(peers):
+    """Long-run free-cash-flow margin for a company not yet making cash: the median of its competitors that do,
+    kept between 5% and 25%."""
+    try:
+        m = (peers["fcf0"] / peers["revenue"]).replace([np.inf, -np.inf], np.nan).dropna()
+        m = m[m > 0]
+        if len(m):
+            return float(np.clip(m.median(), 0.05, 0.25)), f"median of {len(m)} competitors with positive cash flow"
+    except Exception:
+        pass
+    return 0.10, "10% (no competitor with positive cash flow)"
+
+
+def fix_negative_fcf(c, peers, margin_lr=0.0):
+    """A DCF needs a positive starting cash flow. When it is negative, in this order:
+    1. cash before working capital - capex (median margin of the last 12 months + 3 years) x revenue, if positive:
+       a lender or marketplace whose loan book / receivables grow (Grab) is not burning cash, it is investing it;
+    2. otherwise (a real loss-maker: Rivian) project revenue with the growth path and move the free-cash-flow
+       margin in a straight line from today's to a long-run margin by year 5 (default: competitors' median).
+    The chosen route is in c['fcf_mode'] and shown to the user."""
+    if c.get("kind") == "bank" or not np.isfinite(c.get("fcf0", np.nan)) or c["fcf0"] > 0:
+        return
+    rev = c.get("revenue", np.nan)
+    if not np.isfinite(rev) or rev <= 0:
+        return                                         # no revenue yet: check_inputs explains
+    c["fcf_negative"] = c["fcf0"]
+    m = [x for x in c.get("pre_wc_margins", []) if np.isfinite(x)]
+    if m and np.median(m) > 0 and not (margin_lr and margin_lr > 0):
+        c["fcf0"] = float(np.median(m) * rev)
+        c["fcf_mode"] = {"mode": "pre_wc", "margin": float(np.median(m)),
+                         "text": f"Free cash flow is negative ({c['fcf_negative'] / 1e6:,.0f}M) because working capital "
+                                 f"absorbed cash (for lenders and marketplaces: a growing loan book or receivables). "
+                                 f"Starting point: cash before working capital minus capex, a {np.median(m):.1%} margin "
+                                 f"(median of the last 12 months and 3 years) on {rev / 1e6:,.0f}M revenue."}
+        return
+    m0 = c["fcf0"] / rev
+    t_def, src_def = peer_fcf_margin(peers)
+    target, src = (margin_lr, "your setting") if margin_lr and margin_lr > 0 else (t_def, src_def)
+    margins = [m0 + (target - m0) * (i + 1) / 5 for i in range(5)]
+    c["ramp"] = (rev, margins)
+    c["fcf_mode"] = {"mode": "ramp", "start_margin": m0, "target": target, "target_source": src, "margins": margins,
+                     "target_default": t_def,
+                     "text": f"No positive cash flow yet (free-cash-flow margin {m0:.1%}). Each year = revenue x margin; "
+                             f"the margin moves from {m0:.1%} to {target:.1%} by year 5 ({src}) and stays there."}
 
 
 def _consensus(t, base_revenue, info=None):
@@ -242,7 +298,7 @@ def _to_price_ccy(d):
 
 def live_peers(tickers):
     rows = {t: fetch_live(t) for t in tickers}
-    return pd.DataFrame({t: {k: d[k] for k in ("price", "shares", "debt", "cash", "ebitda",
+    return pd.DataFrame({t: {k: d[k] for k in ("price", "shares", "debt", "cash", "ebitda", "fcf0",
                                                   "net_income", "revenue", "equity", "common_equity", "ni_common")}
                          for t, d in rows.items()}).T.astype(float)
 
@@ -291,7 +347,10 @@ def check_inputs(c):
     bad = [k for k in need if c.get(k) is None or not np.isfinite(c[k])]
     if bad:
         raise ValueError(f"{c.get('ticker')}: missing inputs {bad} - fill them from the annual report")
-    if c["fcf0"] <= 0:
+    if c["fcf0"] <= 0 and not c.get("ramp"):
+        if not np.isfinite(c.get("revenue", np.nan)) or c["revenue"] <= 0:
+            raise ValueError(f"{c.get('ticker')}: no revenue yet, so there is no cash flow to value; "
+                             f"compare it with its competitors' multiples instead")
         raise ValueError(f"{c.get('ticker')}: free cash flow is {c['fcf0']:,.0f} (<= 0); a DCF is meaningless here")
     warn = []
     if c.get("currency") and c.get("fin_currency") and c["currency"] != c["fin_currency"]:
@@ -314,17 +373,18 @@ def analyse(c, peers, growth_path=SCENARIO_PATHS["Base"]):
     ke = capm(RF, c["beta"], ERP)
     w = wacc(mc, c["debt"], ke, COST_DEBT, TAX)
     nd = c["debt"] - c["cash"]
-    d = dcf(c["fcf0"], growth_path, w, G_TERM, nd, c["shares"])
+    rp = c.get("ramp")
+    d = dcf(c["fcf0"], growth_path, w, G_TERM, nd, c["shares"], rp)
     comps = comps_table(peers)
     implied = implied_price_from_comps(c, comps)
     ratios = key_ratios(c["price"], c["shares"], c["debt"], c["cash"], c["revenue"],
                         c["ebitda"], c["net_income"], c["equity"])
     sens = sensitivity(c["fcf0"], growth_path, nd, c["shares"],
-                       [w - .01, w, w + .01], [G_TERM - .005, G_TERM, G_TERM + .005])
-    scen = {k: dcf(c["fcf0"], p, w, G_TERM, nd, c["shares"])["value_per_share"]
+                       [w - .01, w, w + .01], [G_TERM - .005, G_TERM, G_TERM + .005], rp)
+    scen = {k: dcf(c["fcf0"], p, w, G_TERM, nd, c["shares"], rp)["value_per_share"]
             for k, p in scenario_paths(growth_path).items()}
     try:
-        implied_g = reverse_dcf(c["price"], c["fcf0"], w, G_TERM, nd, c["shares"])
+        implied_g = reverse_dcf(c["price"], c["fcf0"], w, G_TERM, nd, c["shares"], ramp=rp)
     except ValueError:
         implied_g = np.nan
     return {"wacc": w, "ke": ke, "dcf": d, "comps": comps, "implied": implied, "ratios": ratios,
@@ -451,7 +511,9 @@ def tear_sheet(c, a, path=None):
              f"WACC {a['wacc']:.2%}, terminal growth {G_TERM:.1%}.",
              f"- Terminal value is {d['tv_share_of_ev']:.0%} of enterprise value, so the answer rests on long-run assumptions.",
              f"- Bear / base / bull DCF: {sc['Bear']:.2f} / {sc['Base']:.2f} / {sc['Bull']:.2f}.",
-             f"- Reverse DCF: today's price implies {a['implied_growth']:.1%} FCF growth a year for 5 years.",
+             (f"- Starting cash flow: {c['fcf_mode']['text']}" if c.get("fcf_mode") else None),
+             f"- Reverse DCF: today's price implies {a['implied_growth']:.1%} "
+             f"{'revenue' if c.get('ramp') else 'FCF'} growth a year for 5 years.",
              f"- Peer-multiple range: {a['implied'].min():.2f} to {a['implied'].max():.2f} per share.",
              f"- P/E {r['P/E']:.1f}, EV/EBITDA {r['EV/EBITDA']:.1f}, EBITDA margin {r['EBITDA margin']:.1%}, "
              f"ROE {r['ROE']:.1%}, net debt/EBITDA {r['Net debt/EBITDA']:.1f}.",
@@ -459,7 +521,7 @@ def tear_sheet(c, a, path=None):
             [f"- {k}: {v:.2%} ({src})" for k, (v, src) in assumptions().items()] + \
             ["", "## Headlines"] + [f"- {n}" for n in c["news"]] + \
             ["", "*Educational, not investment advice.*"]
-    text = "\n".join(lines)
+    text = "\n".join(x for x in lines if x is not None)
     if path:
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)

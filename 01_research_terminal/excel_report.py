@@ -69,12 +69,25 @@ def valuation_workbook(c, peers, a, path):
         prev = "$B$4" if j == 0 else f"{get_column_letter(1 + j)}22"
         g = ws[f"{col}21"]
         g.value, g.fill, g.font, g.number_format = float(gr), INPUT, BLUE, "0.0%"
-        ws[f"{col}22"] = f"={prev}*(1+{col}21)"
+        if c.get("ramp"):           # no positive cash flow yet: revenue x a free-cash-flow margin path
+            m = ws[f"{col}25"]
+            m.value, m.fill, m.font, m.number_format = float(c["ramp"][1][j]), INPUT, BLUE, "0.0%"
+            grow = "*".join(f"(1+{get_column_letter(2 + k)}21)" for k in range(j + 1))
+            ws[f"{col}22"] = f"=$B$19*{grow}*{col}25"
+        else:
+            ws[f"{col}22"] = f"={prev}*(1+{col}21)"
         ws[f"{col}23"] = f"=1/(1+$B$17)^{j + 1}"
         ws[f"{col}24"] = f"={col}22*{col}23"
         ws[f"{col}22"].number_format = ws[f"{col}24"].number_format = "#,##0"
         ws[f"{col}23"].number_format = "0.0000"
 
+    if c.get("ramp"):
+        ws["A19"], ws["A25"], ws["A21"] = "Revenue, last 12 months", "Free-cash-flow margin", "Revenue growth %"
+        r = ws["B19"]
+        r.value, r.fill, r.font, r.number_format = float(c["ramp"][0]), INPUT, BLUE, "#,##0"
+    if c.get("fcf_mode"):
+        ws["H2"] = c["fcf_mode"]["text"]
+        ws["H2"].font = Font(italic=True, color="7F7F7F")
     out = [("Sum of PV of FCF", "=SUM(B24:F24)", "#,##0"),
            ("Terminal value (Gordon)", "=F22*(1+B14)/(B17-B14)", "#,##0"),
            ("PV of terminal value", "=B27*F23", "#,##0"),

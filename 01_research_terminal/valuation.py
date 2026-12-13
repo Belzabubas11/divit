@@ -16,16 +16,22 @@ def wacc(mkt_cap, debt, cost_equity, cost_debt, tax):
 
 
 # ---------- 2. DCF ----------------------------------------------------------
-def project_fcf(fcf0, growth_path):
-    """Grow last year's free cash flow by a list of yearly growth rates."""
-    return fcf0 * np.cumprod(1 + np.asarray(growth_path, dtype=float))
+def project_fcf(fcf0, growth_path, ramp=None):
+    """Grow last year's free cash flow by a list of yearly growth rates.
+    ramp = (revenue0, margins): for a company with no positive cash flow yet, each year's free cash flow is
+    revenue (grown by the same path) x that year's free-cash-flow margin."""
+    gp = np.cumprod(1 + np.asarray(growth_path, dtype=float))
+    if ramp is not None:
+        rev0, m = ramp
+        return rev0 * gp * np.asarray(m, dtype=float)[:len(gp)]
+    return fcf0 * gp
 
 
-def dcf(fcf0, growth_path, wacc_, g, net_debt, shares):
+def dcf(fcf0, growth_path, wacc_, g, net_debt, shares, ramp=None):
     """Two-stage DCF. Returns a dict with every step so you can audit it."""
     if wacc_ <= g:
         raise ValueError("WACC must exceed terminal growth, or the terminal value explodes")
-    fcf = project_fcf(fcf0, growth_path)
+    fcf = project_fcf(fcf0, growth_path, ramp)
     t = np.arange(1, len(fcf) + 1)
     disc = (1 + wacc_) ** t                        # end-of-year discounting
     pv_fcf = fcf / disc
@@ -39,19 +45,19 @@ def dcf(fcf0, growth_path, wacc_, g, net_debt, shares):
             "value_per_share": equity / shares, "tv_share_of_ev": pv_tv / ev}
 
 
-def sensitivity(fcf0, growth_path, net_debt, shares, waccs, gs):
+def sensitivity(fcf0, growth_path, net_debt, shares, waccs, gs, ramp=None):
     """Value per share across WACC (rows) and terminal growth (columns)."""
     out = pd.DataFrame(index=[f"{w:.1%}" for w in waccs],
                        columns=[f"{x:.1%}" for x in gs], dtype=float)
     for w in waccs:
         for x in gs:
-            out.loc[f"{w:.1%}", f"{x:.1%}"] = dcf(fcf0, growth_path, w, x, net_debt, shares)["value_per_share"]
+            out.loc[f"{w:.1%}", f"{x:.1%}"] = dcf(fcf0, growth_path, w, x, net_debt, shares, ramp)["value_per_share"]
     return out
 
 
-def reverse_dcf(price, fcf0, wacc_, g, net_debt, shares, years=5):
+def reverse_dcf(price, fcf0, wacc_, g, net_debt, shares, years=5, ramp=None):
     """Extension 3: flat FCF growth the market is pricing in (bisection on [-50%, +100%])."""
-    f = lambda x: dcf(fcf0, [x] * years, wacc_, g, net_debt, shares)["value_per_share"] - price
+    f = lambda x: dcf(fcf0, [x] * years, wacc_, g, net_debt, shares, ramp)["value_per_share"] - price
     lo, hi = -0.5, 1.0
     flo, fhi = f(lo), f(hi)
     if flo * fhi > 0:
