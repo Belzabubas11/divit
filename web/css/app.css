@@ -295,6 +295,17 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 .lib aside a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--muted); font-size: 13px; }
 .lib aside a:hover, .lib aside a.on { background: var(--glass-2); color: var(--cream); }
 .lib aside a.on { box-shadow: inset 2px 0 0 var(--accent); }
+
+/* Library: groups open when pressed */
+.fold > summary { list-style: none; cursor: pointer; position: relative; padding-right: 26px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%) rotate(0deg);
+  font: 600 18px var(--mono); color: var(--accent); transition: transform .25s; }
+.fold[open] > summary::after { transform: translateY(-50%) rotate(90deg); }
+.fold > summary:hover h3, .fold > summary:hover h4 { color: var(--cream); }
+.lib aside .fold > summary h4 { margin: 14px 0 6px; }
+.libgroup.fold > summary { padding-right: 40px; }
+.libgroup.fold > summary::after { font-size: 28px; right: 8px; }
 .libgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
 .lcard { padding: 16px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); cursor: pointer; transition: all .3s; }
 .lcard:hover { border-color: rgba(var(--accent-rgb), .6); transform: translateY(-2px); box-shadow: 0 0 26px rgba(var(--accent-rgb), .14); }

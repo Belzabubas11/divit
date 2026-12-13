@@ -276,16 +276,24 @@ def _fy_estimate(t, df):
         qdf, _, _ = _statements("ticker", t, None, "", quarterly=True)
         last_rev = float(df.loc["Revenue"].iloc[-1])
         qr = qdf.loc["Revenue"].astype(float)
-        done = None                                  # quarters after the last fiscal year: the 4 quarters before
-        for k in range(1, 4):                        # them must add up to that year's revenue
-            win = qr.iloc[len(qr) - 4 - k: len(qr) - k]
-            if len(win) == 4 and abs(win.sum() / last_rev - 1) < 0.005:
-                done = list(qr.index[len(qr) - k:])
-                break
-        if not done:
+        fy_end, q_ends = df.attrs.get("ends", {}).get(df.columns[-1]), qdf.attrs.get("ends", {})
+        if fy_end and all(c in q_ends for c in qdf.columns):          # quarters that end after the fiscal year did
+            cut = pd.Timestamp(fy_end) + pd.Timedelta(days=20)
+            done = [c for c in qdf.columns if pd.Timestamp(q_ends[c]) > cut]
+        else:                                        # no dates: the 4 quarters before them must add up to the year
+            done = None
+            for k in range(1, 4):
+                win = qr.iloc[len(qr) - 4 - k: len(qr) - k]
+                if len(win) == 4 and abs(win.sum() / last_rev - 1) < 0.005:
+                    done = list(qr.index[len(qr) - k:])
+                    break
+        if not done or len(done) > 3:
             return None
+        ya = lambda c: f"{c[:3]}{int(c[3:]) - 1}"                     # "Q3 2026" -> "Q3 2025"
+        prev = [ya(c) for c in done]                                  # the same quarters a year earlier
+        if not all(c in qdf.columns for c in prev):
+            prev = []
         n = len(qdf.columns)
-        prev = list(qdf.columns[n - 4 - len(done): n - 4])            # the same quarters a year earlier
         sm = lambda row, cols: float(qdf.loc[row, cols].astype(float).sum())
         L = qdf.columns[-1]
         inv = qdf.attrs.get("investments", {}).get(L, 0.0)
@@ -299,8 +307,8 @@ def _fy_estimate(t, df):
                "prev_eps": float((qdf.loc["Net Income", prev] / qdf.loc["Shares", prev]).sum()) if prev else None,
                "one_off": bool(sm("Net Income", done) > 1.2 * sm("Operating Income", done)
                                or (prev and sm("Net Income", prev) > 1.2 * sm("Operating Income", prev))),
-               "last_q": L, "last_q_ya": qdf.columns[-5] if n >= 5 else None,
-               "last_q_growth": float(qdf.loc["Revenue", L] / qdf.loc["Revenue", qdf.columns[-5]] - 1) if n >= 5 else None,
+               "last_q": L, "last_q_ya": ya(L) if ya(L) in qdf.columns else None,
+               "last_q_growth": float(qdf.loc["Revenue", L] / qdf.loc["Revenue", ya(L)] - 1) if ya(L) in qdf.columns else None,
                "net_cash": float(qdf.loc["Cash", L]) + inv - float(qdf.loc["Total Debt", L]),
                "cash": float(qdf.loc["Cash", L]), "investments": inv, "debt": float(qdf.loc["Total Debt", L]),
                "revenue": None, "revenue_growth": None, "rest_revenue": None, "analysts": 0,

@@ -28,7 +28,7 @@
       const related = DATA.filter(x => x !== e && x.project === e.project && (e.project !== "etfs" || x.pillar === e.pillar)).slice(0, 6);
       d.innerHTML = `
         <button class="btn ghost x" id="dx">✕ Close</button>
-        <div class="kicker" style="color:var(--vanilla)">${e.project === "etfs" ? "ETF · rank " + e.rank + " of 50 by fund size" : e.num ? "Finance KB · card " + String(e.num).padStart(2, "0") : "Added for these projects"}</div>
+        ${e.project === "etfs" ? `<div class="kicker" style="color:var(--vanilla)">ETF · rank ${e.rank} of 50 by fund size</div>` : ""}
         <h2>${e.title}</h2><div class="subt">${e.subtitle}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
           <span class="pill ${e.project}">${e.project === "beyond" ? "Wider library" : e.project === "etfs" ? "ETF" : "Used in " + LABEL[e.project]}</span>
@@ -51,18 +51,17 @@
     render(root) {
       const count = k => DATA.filter(e => e.project === k).length;
       root.innerHTML = `
-        <div class="panel glow fade-in" style="margin-top:30px;display:flex;gap:22px;align-items:center;flex-wrap:wrap">
-          <div style="flex:1;min-width:280px"><div class="kicker">How to use it</div>
-            <p style="color:var(--muted);line-height:1.6;margin:6px 0 0">Each card is one idea: what it means, the formula, a worked example and, where useful, a calculator you can play with.
-            Underlined words inside the three tools open the same cards. Source: your Finance KB (earliest version, 22 Mar 2026), plus ${DATA.filter(e => e.source === "new").length} new cards for ideas the tools use that the KB did not cover, and ${DATA.filter(e => e.project === "etfs").length} popular ETFs.</p></div>
+        <div class="fade-in" style="margin-top:30px;display:flex;justify-content:flex-end">
           <input class="input" id="lq" placeholder="Search: WACC, beta, VOO, gold, bonds…" style="width:320px">
         </div>
         <div class="lib">
-          <aside id="lnav">${GROUPS.map(([k, t]) => `<h4>${t.replace("Used in the ", "")} · ${count(k)}</h4>` +
-            DATA.filter(e => e.project === k).map(e => `<a data-lib="${e.id}">${e.title}</a>`).join("")).join("")}</aside>
+          <aside id="lnav">${GROUPS.map(([k, t]) => `<details class="fold" data-g="${k}"><summary><h4>${t.replace("Used in the ", "")} · ${count(k)}</h4></summary>` +
+            DATA.filter(e => e.project === k).map(e => `<a data-lib="${e.id}">${e.title}</a>`).join("") + `</details>`).join("")}</aside>
           <div id="lbody"></div>
         </div>${UI.disclaimer}`;
       const body = UI.$("#lbody", root);
+      const OPEN = new Set();
+      const fold = (k, q, head, inner) => `<details class="libgroup fold fade-in" data-g="${k}"${q || OPEN.has(k) ? " open" : ""}><summary>${head}</summary>${inner}</details>`;
       const draw = q => {
         q = (q || "").toLowerCase().trim();
         const hit = e => !q || (e.title + " " + e.subtitle + " " + (e.tags || []).join(" ") + " " + e.html.replace(/<[^>]+>/g, " ")).toLowerCase().includes(q);
@@ -71,20 +70,24 @@
           if (!items.length) return "";
           if (k === "beyond" || k === "etfs") {        // group the wider library by KB pillar, ETFs by kind
             const pillars = [...new Set(items.map(e => e.pillar))];
-            return `<div class="libgroup fade-in"><h3>${t}</h3><p>${sub}</p>${pillars.map(p => `<div class="kicker" style="color:var(--dim);margin:16px 0 10px">${p}</div>
-              <div class="libgrid">${items.filter(e => e.pillar === p).map(card).join("")}</div>`).join("")}</div>`;
+            return fold(k, q, `<h3>${t}</h3><p>${sub}</p>`, pillars.map(p => `<div class="kicker" style="color:var(--dim);margin:16px 0 10px">${p}</div>
+              <div class="libgrid">${items.filter(e => e.pillar === p).map(card).join("")}</div>`).join(""));
           }
-          return `<div class="libgroup fade-in"><h3>${t}</h3><p>${sub}</p><div class="libgrid">${items.map(card).join("")}</div></div>`;
+          return fold(k, q, `<h3>${t}</h3><p>${sub}</p>`, `<div class="libgrid">${items.map(card).join("")}</div>`);
         }).join("") || `<p class="note">Nothing matches “${q}”.</p>`;
       };
       draw();
+      body.addEventListener("toggle", e => {             // keep what the reader opened when the list redraws
+        const g = e.target.dataset && e.target.dataset.g;
+        if (g && !UI.$("#lq", root).value.trim()) e.target.open ? OPEN.add(g) : OPEN.delete(g);
+      }, true);
       UI.$("#lq", root).addEventListener("input", UI.debounce(e => draw(e.target.value), 150));
     },
   };
 
   function card(e) {
     return `<div class="lcard" data-lib="${e.id}">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="m">${e.project === "etfs" ? "#" + e.rank : e.num ? "KB " + String(e.num).padStart(2, "0") : "New"}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="m">${e.project === "etfs" ? "#" + e.rank : ""}</span>
       <span class="pill ${e.project}">${LABEL[e.project]}</span></div>
       <div class="t">${e.title}</div><div class="s">${e.subtitle}</div></div>`;
   }

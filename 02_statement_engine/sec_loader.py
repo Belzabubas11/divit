@@ -11,7 +11,7 @@ import os
 import tempfile
 import time
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
@@ -42,6 +42,10 @@ FLOW = {
               "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"],
 }
 GROSS_PROFIT = ["GrossProfit"]
+# companies that report no operating-income line (Eli Lilly): pre-tax income + interest expense stands in
+PRETAX = ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic"]
 SHARES = ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"]
 INVESTMENTS = ["MarketableSecuritiesCurrent", "ShortTermInvestments", "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
                "OtherShortTermInvestments"]
@@ -231,7 +235,7 @@ def quarter_label(end):
 def _contiguous(ends):
     run = []
     for e in sorted(ends):
-        if run and not 80 <= _days(run[-1], e) <= 100:
+        if run and not 80 <= _days(run[-1], e) <= 125:     # 16-week quarters (PepsiCo, Costco) are ~112 days
             run = []
         run.append(e)
     return run
@@ -302,7 +306,7 @@ def bank_from_facts(facts, cik=None, quarterly=False):
         cols[e] = c
     import bank as B
     out = pd.DataFrame(cols).reindex(B.REQUIRED)
-    lab = quarter_label if quarterly else (lambda e: f"FY{_d(e).year}")
+    lab = quarter_label if quarterly else (lambda e: f"FY{(_d(e) - timedelta(days=15)).year}")  # 52/53-week years ending early Jan = the year before
     notes = ["Bank: analysed with bank ratios (net interest income, efficiency, capital, credit cost); "
              "cost of sales, inventory, Altman Z and Piotroski F do not apply"]
     for row in B.OPTIONAL:
@@ -329,6 +333,7 @@ def from_facts(facts, cik=None, quarterly=False):
     ccy = _currency(facts)
     flows = {k: _series(facts, tags, ccy, "flow") for k, tags in FLOW.items()}
     gp = _series(facts, GROSS_PROFIT, ccy, "flow")
+    pt = _series(facts, PRETAX, ccy, "flow")
     sh = _series(facts, SHARES, ccy, "flow", additive=False)
     shares_out = _series(facts, ["CommonStockSharesOutstanding", "EntityCommonStockSharesOutstanding"], ccy, "stock")
     stock = {k: _series(facts, tags, ccy, "stock") for k, tags in STOCK.items()}
@@ -341,11 +346,14 @@ def from_facts(facts, cik=None, quarterly=False):
     ends = _contiguous(rev)[-N_QUARTERS:] if quarterly else sorted(rev)[-N_YEARS:]
     if not ends:
         return None
-    notes, cols = [], {}
+    notes, cols, derived_oi = [], {}, []
     for e in ends:
         c = {k: _val(flows[k][i], e) for k in FLOW}
         if np.isnan(c["COGS"]) and not np.isnan(_val(gp[i], e)):                  # cost = revenue - gross profit
             c["COGS"] = c["Revenue"] - _val(gp[i], e)
+        if np.isnan(c["Operating Income"]) and not np.isnan(_val(pt[i], e)):
+            c["Operating Income"] = _val(pt[i], e) + (0.0 if np.isnan(c["Interest Expense"]) else abs(c["Interest Expense"]))
+            derived_oi.append(e)
         c["Shares"] = _val(sh[i], e)
         if np.isnan(c["Shares"]) and quarterly:     # Q4: the 10-K gives only the 12-month average, close enough
             c["Shares"] = _val(sh[1], e)
@@ -376,7 +384,9 @@ def from_facts(facts, cik=None, quarterly=False):
              "Receivables", "Inventory", "Current Assets", "PP&E", "Total Assets", "Current Liabilities", "Total Debt",
              "Total Liabilities", "Equity", "Retained Earnings", "Shares", "Operating Cash Flow", "Capex"]
     out = out.reindex(order)
-    lab = quarter_label if quarterly else (lambda e: f"FY{_d(e).year}")
+    lab = quarter_label if quarterly else (lambda e: f"FY{(_d(e) - timedelta(days=15)).year}")  # 52/53-week years ending early Jan = the year before
+    if derived_oi:
+        notes.append(f"Operating income not reported for {', '.join(lab(e) for e in derived_oi)}: pre-tax income + interest expense used")
     # lines a company simply does not report separately: 0 is the honest value, and the page says so
     for row, why in (("Inventory", "no inventory reported"), ("Interest Expense", "interest expense not reported separately"),
                      ("Total Debt", "no debt reported")):
@@ -397,17 +407,33 @@ def from_facts(facts, cik=None, quarterly=False):
                         if cik and acc else ""})
     # short-term investments (marketable securities): not an engine line, shown with cash in "net cash"
     inv = {lab(e): float(v) for e in out.columns if not np.isnan(v := _at(invest, e))}
+    ends = {lab(e): str(e)[:10] for e in out.columns}
     out.columns = [lab(e) for e in out.columns]
     out.attrs.update(notes=notes, filings=filings, currency=ccy, source="SEC EDGAR · 10-Q / 10-K filings",
-                     investments=inv)
+                     investments=inv, ends=ends)
     return out          # may still have blanks: the caller fills them (Yahoo) and then calls clean()
 
 
+# the lines a period cannot do without; a blank in any other line must not throw away a whole period
+CORE = ["Revenue", "Operating Income", "Net Income", "Total Assets", "Equity", "Operating Cash Flow"]
+
+
 def clean(out):
-    """Drop periods that still have blank lines, and say which and why."""
+    """Fill a blank secondary line (receivables, debt, depreciation...) with the nearest period's value, so the
+    newest periods are never dropped for it; drop only periods that miss a core line. Say which and why."""
+    out = out.copy()
+    notes = list(out.attrs.get("notes", []))
+    if out.attrs.get("kind") != "bank":
+        for r in out.index:
+            if r in CORE:
+                continue
+            row = out.loc[r].astype(float)
+            blank = row.isna()
+            if blank.any() and not blank.all():
+                out.loc[r] = row.ffill().bfill()
+                notes.append(f"{r} not reported for {', '.join(out.columns[blank])}: the nearest period's value is used")
     req = [r for r in out.index if r not in out.attrs.get("optional", [])]
     keep = out.loc[:, out.loc[req].notna().all()]
-    notes = list(out.attrs.get("notes", []))
     for col in out.columns:
         if col not in keep.columns:
             notes.append(f"{col} left out: no {', '.join(r for r in req if pd.isna(out.loc[r, col]))} in the filing data")

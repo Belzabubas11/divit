@@ -84,12 +84,15 @@ def from_statements(inc, bs, cf, verbose=True, quarterly=False):
         out.loc["Inventory"] = out.loc["Inventory"].fillna(0.0)
     # annual -> "FY2025"; quarterly -> calendar quarter of the period end, e.g. "Q3 2026"
     mid = lambda c: c - pd.Timedelta(days=45)        # label by the middle of the quarter (fiscal calendars)
-    out.columns = [f"Q{(mid(c).month - 1) // 3 + 1} {mid(c).year}" if quarterly else f"FY{c.year}" for c in out.columns]
+    ends = {(f"Q{(mid(c).month - 1) // 3 + 1} {mid(c).year}" if quarterly else f"FY{(c - pd.Timedelta(days=15)).year}"): str(c)[:10] for c in out.columns}
+    out.columns = [f"Q{(mid(c).month - 1) // 3 + 1} {mid(c).year}" if quarterly else f"FY{(c - pd.Timedelta(days=15)).year}" for c in out.columns]
     # Yahoo's oldest year is often half-empty: drop years with blanks, keep the clean recent ones
     clean = out.loc[:, out.notna().all()]
     gaps = {c: [r for r in out.index if pd.isna(out.loc[r, c])] for c in out.columns if c not in clean.columns}
     clean.attrs["notes"] = [f"{c} left out: Yahoo has no {', '.join(r)}" for c, r in gaps.items()]
-    lab = lambda c: f"Q{((c - pd.Timedelta(days=45)).month - 1) // 3 + 1} {(c - pd.Timedelta(days=45)).year}" if quarterly else f"FY{c.year}"
+    clean.attrs["ends"] = ends
+    out.attrs["ends"] = ends
+    lab = lambda c: f"Q{((c - pd.Timedelta(days=45)).month - 1) // 3 + 1} {(c - pd.Timedelta(days=45)).year}" if quarterly else f"FY{(c - pd.Timedelta(days=15)).year}"
     if rebuilt:
         clean.attrs["notes"].append("Total debt rebuilt from long-term + current debt for " + ", ".join(lab(c) for c in rebuilt))
     if verbose and clean.shape[1] < out.shape[1]:

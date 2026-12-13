@@ -15,8 +15,7 @@
       lead: "Is this business healthy? It reads the income statement, balance sheet and cash flow and tells you what looks wrong." },
     fpa: { kicker: "", title: "FP&A <em>Forecasting</em>",
       lead: "Next year's profit plan, built from a few levers a manager controls, stress-tested, then checked against what really happened." },
-    library: { kicker: "The library · 79 concepts", title: "Finance <em>Library</em>",
-      lead: "Every idea the three tools use, explained like to a student, plus everything else from the original Finance KB." },
+    library: { kicker: "", title: "<em>Library</em>", lead: "" },
   };
 
   const UI = window.UI;
@@ -130,7 +129,7 @@
           <span class="home-lbl">Projects</span>
         </button>
         <button class="tb-title" id="brandHome" aria-label="Divit, back to projects"><span class="logo"><i></i></span></button><nav>${nav}</nav></div>
-      <header class="hero"><div class="hero-in">${m.kicker ? `<div class="kicker">${m.kicker}</div>` : ""}<h1>${m.title}</h1><p class="lead">${m.lead}</p></div></header>
+      <header class="hero"><div class="hero-in">${m.kicker ? `<div class="kicker">${m.kicker}</div>` : ""}<h1>${m.title}</h1>${m.lead ? `<p class="lead">${m.lead}</p>` : ""}</div></header>
       <main class="wrap" id="main"></main>`;
     heroBg = null; // the full-page 3D world (world.js) is the hero background now
     UI.$("#brandHome").onclick = () => UI.$("#back").click();
