@@ -491,12 +491,37 @@ def fpa_excel(body: FpaIn):
 WEB = os.path.join(ROOT, "web")
 
 
+_ETAGS = {}
+
+
+def _etag(path):
+    """ETag from the file's bytes: Vercel gives every deployed file the same date, so the default
+    (size + date) ETag let browsers keep an old page after a deploy."""
+    if path not in _ETAGS:
+        import hashlib
+        with open(path, "rb") as f:
+            _ETAGS[path] = '"' + hashlib.md5(f.read()).hexdigest()[:20] + '"'
+    return _ETAGS[path]
+
+
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(WEB, "index.html"), headers={"Cache-Control": "no-cache"})
+    p = os.path.join(WEB, "index.html")
+    return FileResponse(p, headers={"Cache-Control": "public, max-age=0, must-revalidate, s-maxage=31536000", "ETag": _etag(p)})
 
 
-app.mount("/", StaticFiles(directory=WEB), name="web")
+class _Static(StaticFiles):
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        r = super().file_response(full_path, stat_result, scope, status_code)
+        r.headers["etag"] = _etag(str(full_path))
+        versioned = b"v=" in (scope.get("query_string") or b"")
+        # browser: a year for ?v= files (a new version is a new URL), else ask again; edge: until the next deploy
+        r.headers["cache-control"] = ("public, max-age=31536000, immutable" if versioned
+                                      else "public, max-age=0, must-revalidate, s-maxage=31536000")
+        return r
+
+
+app.mount("/", _Static(directory=WEB), name="web")
 
 
 @app.exception_handler(HTTPException)

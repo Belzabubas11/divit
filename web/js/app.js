@@ -158,5 +158,6 @@
   // library links anywhere on the page open the drawer
   document.addEventListener("click", e => { const a = e.target.closest("[data-lib]"); if (a) { e.preventDefault(); window.Lib.open(a.dataset.lib); } });
 
-  window.Lib.load().finally(route);
+  route();
+  setTimeout(() => window.Lib.load(), 800);   // the library data comes in after the page is up
 })();

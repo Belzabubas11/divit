@@ -1,7 +1,7 @@
 /* The Library: 56 concepts from the original Finance KB (22 Mar 2026) + 23 added for these projects.
    Opens as a page (#/library) and as a side drawer from any [data-lib] link. */
 (function () {
-  let DATA = [], BY = {};
+  let DATA = [], BY = {}, LOADING = null;
   const GROUPS = [
     ["equity", "Used in the Equity Research Terminal", "Valuation: discounting, DCF, cost of capital, multiples."],
     ["statements", "Used in the Statement Analysis Engine", "Reading the three statements, ratios, scores and warning rules."],
@@ -12,16 +12,18 @@
   const LABEL = { equity: "Equity", statements: "Statements", fpa: "FP&A", beyond: "Library", etfs: "ETF" };
 
   const Lib = {
-    async load() {
-      try { const r = await fetch("/data/library.json?v=76"); const j = await r.json(); DATA = j.entries; }
+    load() { return LOADING || (LOADING = this._load()); },
+    async _load() {
+      try { const r = await fetch("/data/library.json?v=83"); const j = await r.json(); DATA = j.entries; }
       catch (e) { console.error("library", e); }
-      try { const r = await fetch("/data/etfs.json"); const j = await r.json(); DATA = DATA.concat(j.entries); }
+      try { const r = await fetch("/data/etfs.json?v=83"); const j = await r.json(); DATA = DATA.concat(j.entries); }
       catch (e) { console.error("etfs", e); }
       DATA.forEach(e => (BY[e.id] = e));
     },
     get: id => BY[id],
 
-    open(id) {
+    async open(id) {
+      await this.load();
       const e = BY[id] || DATA.find(x => x.id.startsWith(id));
       if (!e) return;
       const d = UI.$("#drawer"), bg = UI.$("#drawerBg");
@@ -48,7 +50,8 @@
       document.onkeydown = ev => { if (ev.key === "Escape") close(); };
     },
 
-    render(root) {
+    async render(root) {
+      if (!DATA.length) { root.innerHTML = UI.loading("Opening the library"); await this.load(); }
       const count = k => DATA.filter(e => e.project === k).length;
       root.innerHTML = `
         <div class="fade-in" style="margin-top:30px;display:flex;justify-content:flex-end">
