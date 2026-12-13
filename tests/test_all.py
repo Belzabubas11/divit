@@ -144,3 +144,25 @@ def test_dupont_equals_roe():
     d = E.dupont(E.sample_statements())
     r = E.ratios(E.sample_statements())
     assert np.allclose(d.loc["ROE"].dropna(), r.loc["ROE"].dropna())
+
+
+# ---- negative cash flow and unusable beta ----
+def test_dcf_ramp_moves_from_burn_to_margin():
+    r = V.dcf(-100, [0.5, 0.4, 0.3, 0.2, 0.1], 0.1, 0.025, 0, 1, ramp=(50, -100, 0.1))
+    rev5 = 50 * np.prod([1.5, 1.4, 1.3, 1.2, 1.1])
+    assert r["fcf"][0] == pytest.approx(0.8 * -100 + 0.2 * 50 * 1.5 * 0.1)
+    assert r["fcf"][-1] == pytest.approx(rev5 * 0.1)          # year 5 = revenue x long-run margin
+
+
+def test_fix_negative_fcf_and_sane_beta():
+    import terminal as T
+    peers = pd.DataFrame({"fcf0": [10.0, 30.0, -5.0], "revenue": [100.0, 200.0, 50.0], "beta": [1.2, 0.8, -0.1]})
+    c = {"fcf0": -20.0, "revenue": 100.0, "pre_wc_margins": [0.08, 0.12, -0.02]}
+    T.fix_negative_fcf(c, peers)
+    assert c["fcf_mode"]["mode"] == "pre_wc" and c["fcf0"] == pytest.approx(8.0)
+    c = {"fcf0": -20.0, "revenue": 100.0, "pre_wc_margins": [-0.1]}
+    T.fix_negative_fcf(c, peers)
+    assert c["fcf_mode"]["mode"] == "ramp" and c["ramp"] == (100.0, -20.0, pytest.approx(0.125))
+    c = {"beta": -0.2}
+    T.sane_beta(c, peers)
+    assert c["beta"] == pytest.approx(1.0) and "unusable" in c["beta_note"]

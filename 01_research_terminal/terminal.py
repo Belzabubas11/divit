@@ -191,8 +191,9 @@ def fix_negative_fcf(c, peers, margin_lr=0.0):
     """A DCF needs a positive starting cash flow. When it is negative, in this order:
     1. cash before working capital - capex (median margin of the last 12 months + 3 years) x revenue, if positive:
        a lender or marketplace whose loan book / receivables grow (Grab) is not burning cash, it is investing it;
-    2. otherwise (a real loss-maker: Rivian) project revenue with the growth path and move the free-cash-flow
-       margin in a straight line from today's to a long-run margin by year 5 (default: competitors' median).
+    2. otherwise (a real loss-maker: Rivian) project revenue with the growth path; each year's cash flow moves in
+       a straight line from today's burn (in dollars, not as a margin: a startup tripling revenue does not triple
+       its burn) to revenue x a long-run margin by year 5 (default: competitors' median).
     The chosen route is in c['fcf_mode'] and shown to the user."""
     if c.get("kind") == "bank" or not np.isfinite(c.get("fcf0", np.nan)) or c["fcf0"] > 0:
         return
@@ -212,12 +213,29 @@ def fix_negative_fcf(c, peers, margin_lr=0.0):
     m0 = c["fcf0"] / rev
     t_def, src_def = peer_fcf_margin(peers)
     target, src = (margin_lr, "your setting") if margin_lr and margin_lr > 0 else (t_def, src_def)
-    margins = [m0 + (target - m0) * (i + 1) / 5 for i in range(5)]
-    c["ramp"] = (rev, margins)
-    c["fcf_mode"] = {"mode": "ramp", "start_margin": m0, "target": target, "target_source": src, "margins": margins,
+    c["ramp"] = (rev, c["fcf0"], target)
+    c["fcf_mode"] = {"mode": "ramp", "start_margin": m0, "target": target, "target_source": src,
                      "target_default": t_def,
-                     "text": f"No positive cash flow yet (free-cash-flow margin {m0:.1%}). Each year = revenue x margin; "
-                             f"the margin moves from {m0:.1%} to {target:.1%} by year 5 ({src}) and stays there."}
+                     "text": f"No positive cash flow yet ({c['fcf0'] / 1e6:,.0f}M a year, a {m0:.1%} margin). Revenue grows "
+                             f"with the growth path; cash flow moves in a straight line from today's burn to revenue x "
+                             f"{target:.1%} by year 5 ({src}) and grows with the terminal rate after."}
+
+
+def sane_beta(c, peers):
+    """Yahoo's beta can be negative or near zero (PDD -0.11, Shell -0.21 in Dec 2026): the cost of equity would
+    then sit below a Treasury bond and the DCF breaks. Below 0.3 use the competitors' median beta (1.0 if none)."""
+    b = c.get("beta")
+    if b is not None and np.isfinite(b) and b >= 0.3:
+        return
+    try:
+        pb = peers["beta"].astype(float)
+        pb = pb[pb >= 0.3]
+        new, src = (float(pb.median()), f"median of {len(pb)} competitors") if len(pb) else (1.0, "market average")
+    except Exception:
+        new, src = 1.0, "market average"
+    c["beta_note"] = (f"Yahoo's beta {b:.2f} is unusable (it puts the cost of equity below a Treasury bond); "
+                      f"using {new:.2f}, the {src}") if b is not None and np.isfinite(b) else f"No beta from Yahoo; using {new:.2f}, the {src}"
+    c["beta"] = new
 
 
 def _consensus(t, base_revenue, info=None):
@@ -298,7 +316,7 @@ def _to_price_ccy(d):
 
 def live_peers(tickers):
     rows = {t: fetch_live(t) for t in tickers}
-    return pd.DataFrame({t: {k: d[k] for k in ("price", "shares", "debt", "cash", "ebitda", "fcf0",
+    return pd.DataFrame({t: {k: d[k] for k in ("price", "shares", "debt", "cash", "ebitda", "fcf0", "beta",
                                                   "net_income", "revenue", "equity", "common_equity", "ni_common")}
                          for t, d in rows.items()}).T.astype(float)
 
@@ -357,6 +375,8 @@ def check_inputs(c):
         warn.append(f"Price in {c['currency']} but financials in {c['fin_currency']}: convert before trusting ratios")
     if c.get("converted"):
         warn.append(c["converted"])
+    if c.get("beta_note"):
+        warn.append(c["beta_note"])
     return warn
 
 

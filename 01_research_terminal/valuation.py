@@ -18,12 +18,13 @@ def wacc(mkt_cap, debt, cost_equity, cost_debt, tax):
 # ---------- 2. DCF ----------------------------------------------------------
 def project_fcf(fcf0, growth_path, ramp=None):
     """Grow last year's free cash flow by a list of yearly growth rates.
-    ramp = (revenue0, margins): for a company with no positive cash flow yet, each year's free cash flow is
-    revenue (grown by the same path) x that year's free-cash-flow margin."""
+    ramp = (revenue0, fcf0, margin): for a company with no positive cash flow yet, revenue grows by the path and
+    year t's cash flow moves in a straight line from fcf0 (today's burn) to revenue_t x margin at the last year."""
     gp = np.cumprod(1 + np.asarray(growth_path, dtype=float))
     if ramp is not None:
-        rev0, m = ramp
-        return rev0 * gp * np.asarray(m, dtype=float)[:len(gp)]
+        rev0, f0, m = ramp
+        w = np.arange(1, len(gp) + 1) / len(gp)
+        return (1 - w) * f0 + w * rev0 * gp * m
     return fcf0 * gp
 
 

@@ -69,11 +69,9 @@ def valuation_workbook(c, peers, a, path):
         prev = "$B$4" if j == 0 else f"{get_column_letter(1 + j)}22"
         g = ws[f"{col}21"]
         g.value, g.fill, g.font, g.number_format = float(gr), INPUT, BLUE, "0.0%"
-        if c.get("ramp"):           # no positive cash flow yet: revenue x a free-cash-flow margin path
-            m = ws[f"{col}25"]
-            m.value, m.fill, m.font, m.number_format = float(c["ramp"][1][j]), INPUT, BLUE, "0.0%"
+        if c.get("ramp"):           # no positive cash flow yet: today's burn -> revenue x long-run margin by year 5
             grow = "*".join(f"(1+{get_column_letter(2 + k)}21)" for k in range(j + 1))
-            ws[f"{col}22"] = f"=$B$19*{grow}*{col}25"
+            ws[f"{col}22"] = f"=(1-{j + 1}/5)*$B$4+{j + 1}/5*$B$19*{grow}*$B$25"
         else:
             ws[f"{col}22"] = f"={prev}*(1+{col}21)"
         ws[f"{col}23"] = f"=1/(1+$B$17)^{j + 1}"
@@ -82,9 +80,10 @@ def valuation_workbook(c, peers, a, path):
         ws[f"{col}23"].number_format = "0.0000"
 
     if c.get("ramp"):
-        ws["A19"], ws["A25"], ws["A21"] = "Revenue, last 12 months", "Free-cash-flow margin", "Revenue growth %"
-        r = ws["B19"]
-        r.value, r.fill, r.font, r.number_format = float(c["ramp"][0]), INPUT, BLUE, "#,##0"
+        ws["A19"], ws["A25"], ws["A21"] = "Revenue, last 12 months", "Long-run FCF margin (year 5)", "Revenue growth %"
+        for ref, val, fmt in (("B19", c["ramp"][0], "#,##0"), ("B25", c["ramp"][2], "0.0%")):
+            r = ws[ref]
+            r.value, r.fill, r.font, r.number_format = float(val), INPUT, BLUE, fmt
     if c.get("fcf_mode"):
         ws["H2"] = c["fcf_mode"]["text"]
         ws["H2"].font = Font(italic=True, color="7F7F7F")

@@ -67,12 +67,23 @@ def frame(df, fmt=None):
 
 
 # =========================================================== Equity Research Terminal
+def _retry(f, *a):
+    """yfinance's SQLite cache can be locked by a parallel request ('database is locked'): try again once."""
+    try:
+        return f(*a)
+    except Exception as e:
+        if "locked" not in str(e):
+            raise
+        time.sleep(1.5)
+        return f(*a)
+
+
 def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_lr=0.0, margin_lr=0.0):
     if offline:
         c, pe = T.synthetic_company(), T.synthetic_peers()
     else:
-        c = cached(("co", ticker), lambda: T.fetch_live(ticker))
-        pe = cached(("peers", peers), lambda: T.live_peers(list(peers)))
+        c = cached(("co", ticker), lambda: _retry(T.fetch_live, ticker))
+        pe = cached(("peers", peers), lambda: _retry(T.live_peers, list(peers)))
     c = dict(c)
     c["fcf_latest"] = c["fcf0"]
     c["fcf_normalised"] = T.normalised_fcf(c) if not c.get("synthetic") else c["fcf0"]
@@ -82,6 +93,8 @@ def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_l
         c["fcf0"] = c["fcf_normalised"]
     if beta and beta > 0:
         c["beta"] = beta
+    else:
+        T.sane_beta(c, pe)                          # negative / near-zero Yahoo beta: competitors' median
     T.fix_negative_fcf(c, pe, margin_lr)          # negative cash flow: before working capital, or a margin path
     warns = T.check_inputs(c)
     dg0, dfade, gsrc = T.default_growth(c)
