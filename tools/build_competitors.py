@@ -176,7 +176,9 @@ def rank_all(U, P, top=5):
                     sc[j] += W_NAMED_OUT * min(1.0, 0.5 + 0.25 * n) * (1.0 if n >= 3 else float(np.clip(1 + (logc[j] - logc[i]) / math.log(10) / 2, 0.5, 1)))
             for b_ in named_in.get(T[i], ()):               # their annual report names this company
                 j = idx.get(b_)
-                if j is not None and fit[j]:
+                # one-way and much smaller: Spotify names Google (YouTube Music), but music is a sliver of
+                # Google's revenue - that says who Spotify fights, not who Google's main rivals are
+                if j is not None and fit[j] and not (b_ not in out_i and logc[j] - logc[i] < -math.log(20)):
                     # weighted by how often and by their size: Spotify naming Google once matters less than
                     # Meta naming Google four times
                     n = named_out.get(b_, {}).get(T[i], 1)
@@ -194,7 +196,7 @@ def rank_all(U, P, top=5):
                 seen.add(keys[j])
                 why = ("named as a competitor in both annual reports" if T[j] in named_out.get(T[i], {}) and T[i] in named_out.get(T[j], {}) and fit[j]
                        else f"named as a competitor in {T[i]}'s annual report" if T[j] in named_out.get(T[i], {}) and fit[j]
-                       else f"names {T[i]} as a competitor in its annual report" if T[j] in named_in.get(T[i], ()) and fit[j]
+                       else f"names {T[i]} as a competitor in its annual report" if T[j] in named_in.get(T[i], ()) and fit[j] and logc[j] - logc[i] >= -math.log(20)
                        else "same industry" if ind[j] == ind[i] and ind[i] else "similar business")
                 picks.append([T[j], why, round(float(cos[j]), 2)])
                 if len(picks) == top:
