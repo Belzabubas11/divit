@@ -86,6 +86,7 @@ def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_l
         pe = cached(("peers", peers), lambda: _retry(T.live_peers, list(peers)))
     c = dict(c)
     c["fcf_latest"] = c["fcf0"]
+    c["fcf_basis"] = fcf_basis
     c["fcf_normalised"] = T.normalised_fcf(c) if not c.get("synthetic") else c["fcf0"]
     if fcf_basis == "avg3" and len(c.get("fcf_hist", [])) >= 3:
         c["fcf0"] = float(np.mean(c["fcf_hist"][:3]))

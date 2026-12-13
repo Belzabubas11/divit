@@ -210,6 +210,10 @@ def fix_negative_fcf(c, peers, margin_lr=0.0):
                                  f"Starting point: cash before working capital minus capex, a {np.median(m):.1%} margin "
                                  f"(median of the last 12 months and 3 years) on {rev / 1e6:,.0f}M revenue."}
         return
+    # the burn in dollars: the last 12 months, not the 'normalised' median margin x revenue (Joby: margins of
+    # -3,500% from years with almost no revenue x today's revenue = a $25.6B burn instead of the real $0.8B)
+    if c.get("fcf_basis") == "normalised" and np.isfinite(c.get("fcf_latest", np.nan)) and c["fcf_latest"] <= 0:
+        c["fcf0"] = c["fcf_latest"]
     m0 = c["fcf0"] / rev
     t_def, src_def = peer_fcf_margin(peers)
     target, src = (margin_lr, "your setting") if margin_lr and margin_lr > 0 else (t_def, src_def)
