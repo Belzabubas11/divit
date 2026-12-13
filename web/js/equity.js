@@ -2,7 +2,7 @@
 (function () {
   const { F, C } = Charts;
   const DEF = { rf: 0.043, erp: 0.05, g: 0.025, g0: -1, fade: -1, fcf_basis: "normalised", beta: 0 };   // g0/fade -1 = analysts' consensus
-  const S = Object.assign({ ticker: "GOOGL", peers: "MSFT,META,AMZN", offline: false, view: "desk", range: "1Y" }, DEF);
+  const S = Object.assign({ ticker: "GOOGL", peers: "MSFT,META,AMZN", offline: false, range: "1Y" }, DEF);
   let last = null, dataBeta = null, chart = null, req = 0;
   let comp = [], compFor = null;                 // ranked top-5 competitors and the ticker they belong to
   const MOVES = {};                              // /api/equity/moves results per ticker (also feeds the ranking)
@@ -108,8 +108,7 @@
       </section>
 
       <section class="blk fade-in">
-        <div class="blk-h"><h2>Price chart</h2><span class="sub">drag to pan · scroll to zoom · hover for prices</span>
-          <span class="right" id="cview"></span></div>
+        <div class="blk-h"><h2>Price chart</h2><span class="sub">drag to pan · scroll to zoom · hover for prices</span></div>
         <div class="panel" style="padding:12px">
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px" id="ctools">
             <div id="crange"></div>
@@ -121,8 +120,7 @@
           </div>
           <div id="legend" class="mono" style="font-size:12px;color:var(--muted);min-height:18px;margin:0 0 6px 4px"></div>
           <div class="tvbox" id="cbox"></div>
-          <p class="note" style="margin:10px 4px 0">${UI.lib("moving-averages", "SMA")} = simple moving average. Dashed lines mark the DCF value and the bear/bull range from the dials below.
-          “Full chart” loads TradingView’s free embedded chart (indicators, drawing tools) for real tickers.</p>
+          <p class="note" style="margin:10px 4px 0">${UI.lib("moving-averages", "SMA")} = simple moving average. Dashed lines mark the DCF value and the bear/bull range from the dials below.</p>
         </div>
       </section>
 
@@ -169,8 +167,6 @@
         <div class="paper live" id="paper"></div>
       </section>`;
 
-    // chart view switch
-    UI.seg(UI.$("#cview"), [["desk", "Valuation chart"], ["tv", "Full chart"]], S.view, v => { S.view = v; drawChart(d); });
     UI.seg(UI.$("#crange"), ["1M", "3M", "6M", "1Y", "3Y", "5Y"].map(r => [r, r]), S.range, v => { S.range = v; setRange(); });
     UI.$$("#ctools .toggle").forEach(t => t.onclick = () => { t.classList.toggle("on"); applyToggles(); });
 
@@ -345,7 +341,7 @@
       ${md(d.tear_sheet.replace(/^# .*\n/, "").replace(/^\*Data:.*\n/m, ""))}`;
 
     // fair-value lines on the desk chart
-    if (chart && S.view === "desk") chart.setFair(d);
+    if (chart) chart.setFair(d);
   }
   function updateBank(d, up, cur, fv) {
     const b = d.bank, r = d.ratios;
@@ -396,7 +392,7 @@
       <div class="row">${[["Cost of equity", F.pct(d.ke, 2)], ["Terminal g", F.pct(S.g, 1)], ["Bear / Bull", `${d.scenarios.Bear.toFixed(0)} / ${d.scenarios.Bull.toFixed(0)}`],
         ["P/E", F.x(r["P/E"])], ["P/B", F.x(r["P/B"], 2)], ["ROE", F.pct(r.ROE, 1)]].map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}</div>
       ${md(d.tear_sheet.replace(/^# .*\n/, "").replace(/^\*Data:.*\n/m, ""))}`;
-    if (chart && S.view === "desk") chart.setFair(d);
+    if (chart) chart.setFair(d);
   }
   const chip = (k, v, hl) => `<span style="display:inline-flex;flex-direction:column;padding:8px 12px;border-radius:12px;border:1px solid ${hl ? "rgba(var(--accent-rgb),.6)" : "var(--line-2)"};background:${hl === 2 ? "rgba(var(--accent-rgb),.2)" : "var(--glass)"};${hl ? "box-shadow:0 0 18px rgba(var(--accent-rgb),.2)" : ""}">
     <span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)">${k}</span><b style="font-size:16px;color:${hl ? "var(--accent)" : "var(--cream)"}">${v}</b></span>`;
@@ -413,23 +409,11 @@
     return out + (list ? "</ul>" : "");
   }
 
-  // ---------------------------------------------------------------- chart (TradingView Lightweight Charts / TradingView widget)
+  // ---------------------------------------------------------------- chart (TradingView Lightweight Charts)
   function drawChart(d) {
     const box = UI.$("#cbox"); if (!box) return;
     if (chart) { chart.remove(); chart = null; }
     box.innerHTML = "";
-    UI.$("#ctools").style.display = S.view === "desk" ? "flex" : "none";
-    UI.$("#legend").style.display = S.view === "desk" ? "" : "none";
-    if (S.view === "tv") {
-      if (d.synthetic) { box.innerHTML = `<div class="loading" style="height:100%;animation:none">TradingView needs a real ticker.</div>`; return; }
-      const wrap = UI.h(`<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>`);
-      const sc = document.createElement("script");
-      sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"; sc.async = true;
-      sc.text = JSON.stringify({ autosize: true, symbol: d.ticker, interval: "D", timezone: "Etc/UTC", theme: "dark", style: "1", locale: "en",
-        backgroundColor: "rgba(58, 40, 31, 1)", gridColor: "rgba(245, 233, 218, 0.06)", allow_symbol_change: true, withdateranges: true,
-        hide_side_toolbar: false, details: true, studies: ["STD;SMA", "STD;RSI"], support_host: "https://www.tradingview.com" });
-      wrap.appendChild(sc); box.appendChild(wrap); return;
-    }
     if (!window.LightweightCharts) { box.innerHTML = UI.err("Chart library did not load (offline?)."); return; }
     const LW = LightweightCharts;
     const ch = LW.createChart(box, {

@@ -21,8 +21,7 @@ pytest tests -q
 - **Landing:** intro animation, then a 3-card carousel. ← → keys, mouse click, swipe or horizontal scroll move a card to the centre;
   the centre card is larger and glows, and the page colour follows it. Each card has its own animated background
   (candlesticks, ledger + stacked bars, forecast fan). Click the centre card to zoom into the project.
-- **Equity:** TradingView Lightweight Charts (candles, volume, SMA 50/200, log scale, DCF/bear/bull price lines) and a
-  "TradingView Pro" tab with the free TradingView Advanced Chart widget (indicators, drawing tools; real tickers only).
+- **Equity:** TradingView Lightweight Charts (candles, volume, SMA 50/200, log scale, DCF/bear/bull price lines).
   The assumptions are an "Assumption studio": a dial for each input with a plain-English meaning, its source, and a glow when it differs from the default,
   plus a live chain Rf + β·ERP → Ke → WACC → value.
 - **Library (`#/library`):** built by `tools/build_library.py` from the earliest Finance KB (`finance-kb.html`, 22 Mar 2026; 56 cards and their calculators)
