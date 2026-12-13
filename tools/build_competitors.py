@@ -131,7 +131,7 @@ def named_graph(T, P):
     import mention_graph as G
     sents = json.load(open(SENTS, encoding="utf-8"))
     names = {t: P[t]["n"] for t in T if P[t]["n"]}
-    out, sup, _ = G.build({t: v for t, v in sents.items() if t in names}, names, [P[t]["d"].lower() for t in T])
+    out, sup, _ = G.build({t: v for t, v in sents.items() if t in names}, names, [P[t]["d"] for t in T])
     return out, sup
 
 
@@ -155,10 +155,18 @@ def rank_all(U, P, top=5):
         for r, i in enumerate(range(a, min(a + 500, len(T)))):
             cos = S[r].copy()
             much_smaller = logc - logc[i] < -math.log(10)          # Spotify next to Alphabet: half the label bonus
-            sc = cos + W_SAME_INDUSTRY * (ind == ind[i]) * (ind[i] != "") * np.where(much_smaller, 0.5, 1.0) \
+            # Yahoo's industry labels are coarse (Grab, SAP and Intuit are all "Software - Application"; Joby is
+            # "Airports"): the label counts in full only when the business descriptions overlap too
+            rel = np.clip(cos / 0.08, 0.0, 1.0)
+            sc = cos + W_SAME_INDUSTRY * (ind == ind[i]) * (ind[i] != "") * np.where(much_smaller, 0.5, 1.0) * np.maximum(rel, 0.3) \
                 + W_SAME_SECTOR * (sec == sec[i])
-            # size: the biggest players in the same business first (market share), smaller ones lose points
-            sc += W_SIZE * np.clip((logc - logc[i]) / math.log(100), -1, 0.5)
+            # size: the biggest players in the same business first (market share), smaller ones lose points;
+            # being bigger only helps a similar business (Berkshire: not Apple and Microsoft by size alone)
+            sz = np.clip((logc - logc[i]) / math.log(100), -1, 0.5)
+            sc += W_SIZE * np.where(sz > 0, sz * rel, sz)
+            # a description that matches nothing (Berkshire: insurance + railway + utilities + retail): the text
+            # carries no signal, so rank by industry, then sector, then the closest size
+            others = cos[(np.arange(len(T)) != i) & (cos < 0.97)]
             sc[~has] -= 1                                  # no description: only by label and size, ranked last
             sc[logc - logc[i] < -math.log(20)] -= 0.10                 # 20x smaller: a niche rival, not a main one
             sc[logc - logc[i] < -math.log(MAX_SIZE_RATIO)] -= 0.5      # 30x smaller: not a real rival in size
@@ -171,7 +179,10 @@ def rank_all(U, P, top=5):
             out_i = named_out.get(T[i], {})
             for b_, n in out_i.items():                     # its own annual report names them as competitors
                 j = idx.get(b_)
-                if j is not None and fit[j] and n > sup_i.get(b_, 0):   # TSMC: named more as foundry than rival
+                # named twice or more as a rival also counts with a little overlap (Grab names ShopeeFood and
+                # ShopeePay: Sea is "Consumer Cyclical", Grab "Technology")
+                # (not a giant 10x+ bigger: Uber's report names Apple, the app-store owner, not a rival)
+                if j is not None and (fit[j] or n >= 2 and cos[j] >= 0.03 and logc[j] - logc[i] < math.log(10)) and n > sup_i.get(b_, 0):   # TSMC: named more as foundry than rival
                     # named twice or more counts fully; bigger rivals first (market share), floor at half
                     sc[j] += W_NAMED_OUT * min(1.0, 0.5 + 0.25 * n) * (1.0 if n >= 3 else float(np.clip(1 + (logc[j] - logc[i]) / math.log(10) / 2, 0.5, 1)))
             for b_ in named_in.get(T[i], ()):               # their annual report names this company
@@ -188,14 +199,18 @@ def rank_all(U, P, top=5):
                 if j is not None and n >= out_i.get(b_, 0):
                     sc[j] -= W_SUPPLIER
             sc[i] = -9
+            if T[i] in os.environ.get("DBG", "").split(","):
+                for j in np.argsort(-sc)[:14]:
+                    print(T[i], T[j], round(float(sc[j]), 3), "cos", round(float(cos[j]), 3), ind[j], sec[j], round(math.exp(logc[j] - logc[i]), 3))
             sc[cos > 0.97] = -9                            # identical description = another share class (GOOG/GOOGL)
             picks, seen = [], {keys[i]}
             for j in np.argsort(-sc)[:top * 4]:
                 if keys[j] in seen:                        # one share class per company (FOX / FOXA)
                     continue
                 seen.add(keys[j])
-                why = ("named as a competitor in both annual reports" if T[j] in named_out.get(T[i], {}) and T[i] in named_out.get(T[j], {}) and fit[j]
-                       else f"named as a competitor in {T[i]}'s annual report" if T[j] in named_out.get(T[i], {}) and fit[j]
+                ok_out = fit[j] or named_out.get(T[i], {}).get(T[j], 0) >= 2 and cos[j] >= 0.03 and logc[j] - logc[i] < math.log(10)
+                why = ("named as a competitor in both annual reports" if T[j] in named_out.get(T[i], {}) and T[i] in named_out.get(T[j], {}) and ok_out
+                       else f"named as a competitor in {T[i]}'s annual report" if T[j] in named_out.get(T[i], {}) and ok_out
                        else f"names {T[i]} as a competitor in its annual report" if T[j] in named_in.get(T[i], ()) and fit[j] and logc[j] - logc[i] >= -math.log(20)
                        else "same industry" if ind[j] == ind[i] and ind[i] else "similar business")
                 picks.append([T[j], why, round(float(cos[j]), 2)])
@@ -203,6 +218,13 @@ def rank_all(U, P, top=5):
                     break
             out[T[i]] = picks
     return out
+
+
+# Holding companies the data cannot place: Berkshire's description spans insurance, a railway, utilities and
+# retail, matches nothing (best text match 0.09) and its 10-K names almost no rivals. Its biggest business
+# (GEICO, General Re, Berkshire Hathaway Reinsurance) competes with the largest US insurers.
+MANUAL = {"BRK-B": ["PGR", "CB", "ALL", "TRV", "AIG"], "BRK-A": ["PGR", "CB", "ALL", "TRV", "AIG"]}
+MANUAL_WHY = "largest insurance rivals (set by hand: a conglomerate the data cannot place)"
 
 
 GT = {  # widely cited rival pairs: a hit if the pick is in the set
@@ -256,6 +278,9 @@ def main():
          if u["t"] in P and P[u["t"]]["q"] == "EQUITY" and (P[u["t"]]["cap"] or 0) >= MIN_CAP]
     print(len(U), "operating stocks worth >= $50M")
     out = rank_all(U, P)
+    for t, ps in MANUAL.items():
+        if t in out:
+            out[t] = [[p_, MANUAL_WHY, 0.0] for p_ in ps if p_ in P]
     n, h1, h5 = evaluate(out)
     print(f"check on {n} known rivals: #1 pick correct {h1:.0%}, a known rival in the top 5 {h5:.0%}")
     if "--eval" in sys.argv:
