@@ -13,7 +13,7 @@
 
   const Lib = {
     async load() {
-      try { const r = await fetch("/data/library.json"); const j = await r.json(); DATA = j.entries; }
+      try { const r = await fetch("/data/library.json?v=76"); const j = await r.json(); DATA = j.entries; }
       catch (e) { console.error("library", e); }
       try { const r = await fetch("/data/etfs.json"); const j = await r.json(); DATA = DATA.concat(j.entries); }
       catch (e) { console.error("etfs", e); }
