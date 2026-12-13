@@ -279,7 +279,7 @@
     UI.$("#tiles").innerHTML =
       UI.tile("Share price", cur + d.price.toFixed(2), d.synthetic ? "synthetic" : "last close") +
       (fv >= 0 ? UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), cur + fv.toFixed(2), `<span class="${up >= 0 ? "up" : "down"}">${F.spct(up, 0)} vs price</span>`, up >= 0 ? "hl ok" : "hl warn")
-        : UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), "below 0", `<span class="down">cash burn before year 5 is bigger than everything after (${cur}${fv.toFixed(2)})</span>`, "hl warn")) +
+        : UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), "below 0", `<span class="down">debt and near-term cash burn outweigh all future cash flow (${cur}${fv.toFixed(2)})</span>`, "hl warn")) +
       UI.tile(UI.lib("wacc", "WACC"), F.pct(d.wacc, 2), "discount rate") +
       UI.tile(UI.lib("terminal-value-share", "Terminal value share"), F.pct(d.dcf.tv_share, 0), d.dcf.tv_share > 0.75 ? "high: rests on the far future" : "of enterprise value", d.dcf.tv_share > 0.75 ? "warn" : "") +
       UI.tile(UI.lib("reverse-dcf", "Price implies growth"), F.pct(d.implied_growth, 1), "a year, for 5 years");
