@@ -275,6 +275,7 @@
     const up = d.upside, cur = d.currency && d.currency !== "USD" ? d.currency + " " : "$";
     const fv = d.dcf.value_per_share;
     if (d.kind === "bank") return updateBank(d, up, cur, fv);
+    if (d.fcf_mode && UI.$("#fcfnote")) UI.$("#fcfnote").innerHTML = `<b style="color:var(--latte)">Negative cash flow, so a different starting point:</b> ${d.fcf_mode.text}`;
     UI.$("#tiles").innerHTML =
       UI.tile("Share price", cur + d.price.toFixed(2), d.synthetic ? "synthetic" : "last close") +
       (fv >= 0 ? UI.tile(UI.lib("discounted-cash-flow-dcf", "DCF value / share"), cur + fv.toFixed(2), `<span class="${up >= 0 ? "up" : "down"}">${F.spct(up, 0)} vs price</span>`, up >= 0 ? "hl ok" : "hl warn")
