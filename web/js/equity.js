@@ -57,7 +57,7 @@
     box.innerHTML = rows.map((c, i) => `<div style="display:grid;grid-template-columns:28px 120px 1fr;gap:12px;align-items:center;padding:5px 0;border-top:1px solid rgba(245,233,218,.07)">
         <b class="mono" style="color:var(--caramel);text-align:right">${i + 1}</b>
         <input class="input mono cp" data-i="${i}" value="${loading ? "…" : c.ticker}" style="padding:6px 10px" ${loading ? "disabled" : ""}>
-        <span class="note" style="margin:0">${loading ? "ranking…" : c.name ? `${c.name} · ${c.industry || c.why}${c.cap ? " · " + F.big(c.cap) : ""}${c.exchange ? " · " + c.exchange : ""}` : ""}</span></div>`).join("");
+        <span class="note" style="margin:0">${loading ? "ranking…" : c.name ? `${c.name} · ${c.why && c.why.includes("annual report") ? c.why : c.industry || c.why}${c.cap ? " · " + F.big(c.cap) : ""}${c.exchange ? " · " + c.exchange : ""}` : ""}</span></div>`).join("");
     UI.$$(".cp", box).forEach(inp => inp.addEventListener("keydown", e => e.key === "Enter" && research(S.ticker, true)));
   }
 
