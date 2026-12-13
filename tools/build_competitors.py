@@ -24,7 +24,7 @@ from yf_setup import yf  # noqa: E402
 
 CACHE = os.path.join(ROOT, ".cache", "profiles.json")
 MIN_CAP = 50e6
-W_SAME_INDUSTRY, W_SAME_SECTOR, W_SIZE = 0.20, 0.03, 0.10   # tuned on the known-rival check
+W_SAME_INDUSTRY, W_SAME_SECTOR, W_SIZE = 0.20, 0.03, 0.18   # tuned on the known-rival check
 MAX_SIZE_RATIO = 30          # peers more than 30x bigger or smaller drop to the back: a $4T and a $200M company
                              # are not comparable for valuation, even in the same industry
 
@@ -120,8 +120,29 @@ def similarity(texts):
     return X
 
 
+W_NAMED_OUT, W_NAMED_IN, W_SUPPLIER = 0.35, 0.35, 0.40
+SENTS = os.path.join(ROOT, ".cache", "filing_sents.json")
+
+
+def named_graph(T, P):
+    """From the annual reports (build_mentions.py): who names whom as a competitor, and who is only a supplier."""
+    if not os.path.exists(SENTS):
+        return {}, {}
+    import mention_graph as G
+    sents = json.load(open(SENTS, encoding="utf-8"))
+    names = {t: P[t]["n"] for t in T if P[t]["n"]}
+    out, sup, _ = G.build({t: v for t, v in sents.items() if t in names}, names, [P[t]["d"].lower() for t in T])
+    return out, sup
+
+
 def rank_all(U, P, top=5):
     T = [u["t"] for u in U]
+    idx = {t: k for k, t in enumerate(T)}
+    named_out, supplier = named_graph(T, P)
+    named_in = {}
+    for a_, d in named_out.items():
+        for b_ in d:
+            named_in.setdefault(b_, set()).add(a_)
     sec = np.array([P[t]["s"] for t in T])
     ind = np.array([P[t]["i"] for t in T])
     logc = np.log(np.array([u["cap"] for u in U]))
@@ -133,10 +154,37 @@ def rank_all(U, P, top=5):
         S = X[a:a + 500] @ X.T
         for r, i in enumerate(range(a, min(a + 500, len(T)))):
             cos = S[r].copy()
-            sc = cos + W_SAME_INDUSTRY * (ind == ind[i]) * (ind[i] != "") + W_SAME_SECTOR * (sec == sec[i])
-            sc += W_SIZE * (1 - np.clip(np.abs(logc - logc[i]) / math.log(100), 0, 1))
+            much_smaller = logc - logc[i] < -math.log(10)          # Spotify next to Alphabet: half the label bonus
+            sc = cos + W_SAME_INDUSTRY * (ind == ind[i]) * (ind[i] != "") * np.where(much_smaller, 0.5, 1.0) \
+                + W_SAME_SECTOR * (sec == sec[i])
+            # size: the biggest players in the same business first (market share), smaller ones lose points
+            sc += W_SIZE * np.clip((logc - logc[i]) / math.log(100), -1, 0.5)
             sc[~has] -= 1                                  # no description: only by label and size, ranked last
-            sc[np.abs(logc - logc[i]) > math.log(MAX_SIZE_RATIO)] -= 0.5
+            sc[logc - logc[i] < -math.log(20)] -= 0.10                 # 20x smaller: a niche rival, not a main one
+            sc[logc - logc[i] < -math.log(MAX_SIZE_RATIO)] -= 0.5      # 30x smaller: not a real rival in size
+            sc[logc - logc[i] > math.log(MAX_SIZE_RATIO * 10)] -= 0.3  # 300x bigger: different league
+            # a name in a filing counts only for a company in the same line of business: the same industry,
+            # the same sector with some overlap in what they do, or a clearly similar business description
+            # (CAVA's 10-K mentions Meta for advertising; that does not make Meta a restaurant rival)
+            fit = (ind == ind[i]) & (ind[i] != "") | (sec == sec[i]) & (cos >= 0.05) | (cos >= 0.12)
+            sup_i = supplier.get(T[i], {})
+            out_i = named_out.get(T[i], {})
+            for b_, n in out_i.items():                     # its own annual report names them as competitors
+                j = idx.get(b_)
+                if j is not None and fit[j] and n > sup_i.get(b_, 0):   # TSMC: named more as foundry than rival
+                    # named twice or more counts fully; bigger rivals first (market share), floor at half
+                    sc[j] += W_NAMED_OUT * min(1.0, 0.5 + 0.25 * n) * (1.0 if n >= 3 else float(np.clip(1 + (logc[j] - logc[i]) / math.log(10) / 2, 0.5, 1)))
+            for b_ in named_in.get(T[i], ()):               # their annual report names this company
+                j = idx.get(b_)
+                if j is not None and fit[j]:
+                    # weighted by how often and by their size: Spotify naming Google once matters less than
+                    # Meta naming Google four times
+                    n = named_out.get(b_, {}).get(T[i], 1)
+                    sc[j] += W_NAMED_IN * min(1.0, 0.5 + 0.25 * n) * float(np.clip(1 + (logc[j] - logc[i]) / math.log(10) / 2, 0.25, 1))
+            for b_, n in sup_i.items():                     # mostly a supplier / foundry / customer: not a rival
+                j = idx.get(b_)
+                if j is not None and n >= out_i.get(b_, 0):
+                    sc[j] -= W_SUPPLIER
             sc[i] = -9
             sc[cos > 0.97] = -9                            # identical description = another share class (GOOG/GOOGL)
             picks, seen = [], {keys[i]}
@@ -144,7 +192,10 @@ def rank_all(U, P, top=5):
                 if keys[j] in seen:                        # one share class per company (FOX / FOXA)
                     continue
                 seen.add(keys[j])
-                why = "same industry" if ind[j] == ind[i] and ind[i] else "similar business"
+                why = ("named as a competitor in both annual reports" if T[j] in named_out.get(T[i], {}) and T[i] in named_out.get(T[j], {}) and fit[j]
+                       else f"named as a competitor in {T[i]}'s annual report" if T[j] in named_out.get(T[i], {}) and fit[j]
+                       else f"names {T[i]} as a competitor in its annual report" if T[j] in named_in.get(T[i], ()) and fit[j]
+                       else "same industry" if ind[j] == ind[i] and ind[i] else "similar business")
                 picks.append([T[j], why, round(float(cos[j]), 2)])
                 if len(picks) == top:
                     break
@@ -212,7 +263,7 @@ def main():
     meta = {u["t"]: [P[u["t"]]["n"] or u["name"], u["x"], round(u["cap"] / 1e6), P[u["t"]]["s"], P[u["t"]]["i"]]
             for u in U}
     with open(os.path.join(ROOT, "data", "competitors.json"), "w", encoding="utf-8") as f:
-        json.dump({"built": time.strftime("%Y-%m-%d"), "method": "business-description similarity + industry + size",
+        json.dump({"built": time.strftime("%Y-%m-%d"), "method": "competitors named in SEC annual reports (both directions) + business-description similarity + industry + size",
                    "check": {"pairs": n, "top1": round(h1, 2), "top5": round(h5, 2)},
                    "meta": meta, "peers": out}, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote data/competitors.json")
