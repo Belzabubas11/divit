@@ -394,7 +394,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
   .hint { display: none; }
   .topbar { padding: 10px 14px; gap: 10px; } .topbar .tb-title { display: none; } .topbar nav a { padding: 6px 8px; font-size: 12px; }
   .wrap { padding: 0 14px 60px; } .hero { height: 260px; } .hero-in { padding: 30px 14px 0; }
-  .lib { grid-template-columns: 1fr; } .lib aside { display: none; }
+  .lib { grid-template-columns: 1fr; } .lib aside { position: static; max-height: none; } #lnav { display: none; }
   .g5 { grid-template-columns: 1fr 1fr; }
 }
 

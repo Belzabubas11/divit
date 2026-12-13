@@ -55,17 +55,22 @@
           <input class="input" id="lq" placeholder="Search: WACC, beta, VOO, gold, bonds…" style="width:320px">
         </div>
         <div class="lib">
-          <aside id="lnav">${GROUPS.map(([k, t]) => `<details class="fold" data-g="${k}"><summary><h4>${t.replace("Used in the ", "")} · ${count(k)}</h4></summary>` +
-            DATA.filter(e => e.project === k).map(e => `<a data-lib="${e.id}">${e.title}</a>`).join("") + `</details>`).join("")}</aside>
+          <aside><div id="lmode" style="margin:4px 0 6px"></div><div id="lnav"></div></aside>
           <div id="lbody"></div>
         </div>${UI.disclaimer}`;
       const body = UI.$("#lbody", root);
+      let MODE = "cards";                                 // Cards (the concepts) | ETFs
+      const inMode = k => (k === "etfs") === (MODE === "etfs");
+      const nav = () => UI.$("#lnav", root).innerHTML = GROUPS.filter(([k]) => inMode(k)).map(([k, t]) =>
+        `<details class="fold" data-g="${k}"${MODE === "etfs" ? " open" : ""}><summary><h4>${t.replace("Used in the ", "")} · ${count(k)}</h4></summary>` +
+        DATA.filter(e => e.project === k).map(e => `<a data-lib="${e.id}">${e.title}</a>`).join("") + `</details>`).join("");
       const OPEN = new Set();
-      const fold = (k, q, head, inner) => `<details class="libgroup fold fade-in" data-g="${k}"${q || OPEN.has(k) ? " open" : ""}><summary>${head}</summary>${inner}</details>`;
+      const fold = (k, q, head, inner) => `<details class="libgroup fold fade-in" data-g="${k}"${q || OPEN.has(k) || MODE === "etfs" ? " open" : ""}><summary>${head}</summary>${inner}</details>`;
       const draw = q => {
         q = (q || "").toLowerCase().trim();
         const hit = e => !q || (e.title + " " + e.subtitle + " " + (e.tags || []).join(" ") + " " + e.html.replace(/<[^>]+>/g, " ")).toLowerCase().includes(q);
         body.innerHTML = GROUPS.map(([k, t, sub]) => {
+          if (!q && !inMode(k)) return "";                 // a search looks through both
           let items = DATA.filter(e => e.project === k && hit(e));
           if (!items.length) return "";
           if (k === "beyond" || k === "etfs") {        // group the wider library by KB pillar, ETFs by kind
@@ -76,7 +81,9 @@
           return fold(k, q, `<h3>${t}</h3><p>${sub}</p>`, `<div class="libgrid">${items.map(card).join("")}</div>`);
         }).join("") || `<p class="note">Nothing matches “${q}”.</p>`;
       };
+      nav();
       draw();
+      UI.seg(UI.$("#lmode", root), [["cards", "Cards"], ["etfs", "ETFs"]], MODE, v => { MODE = v; nav(); draw(UI.$("#lq", root).value); });
       body.addEventListener("toggle", e => {             // keep what the reader opened when the list redraws
         const g = e.target.dataset && e.target.dataset.g;
         if (g && !UI.$("#lq", root).value.trim()) e.target.open ? OPEN.add(g) : OPEN.delete(g);
