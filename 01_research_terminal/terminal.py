@@ -68,7 +68,8 @@ def fetch_live(ticker):
     mcap = info.get("marketCap")       # ADRs (TSM, BABA...): one ADR can be several shares; trust Yahoo's market cap
     if mcap and shares and abs(float(hist.iloc[-1]) * shares / mcap - 1) > 0.2:
         shares = mcap / float(hist.iloc[-1])
-    ebitda, fcf0 = row(inc, "EBITDA", "Normalized EBITDA"), row(cf, "Free Cash Flow")
+    flows = _ttm(t, info, inc, cf, row)
+    ebitda, fcf0 = flows["ebitda"], flows["fcf0"]
     sector, industry = info.get("sector") or "", info.get("industry") or ""
     # banks, insurers and lenders: valued on book value and ROE, not cash flow (see analyse_bank)
     is_bank = sector == "Financial Services" and (
@@ -76,7 +77,8 @@ def fetch_live(ticker):
         or not np.isfinite(fcf0) or fcf0 <= 0)
     return _to_price_ccy({"kind": "bank" if is_bank else "company", "sector": sector, "industry": industry,
             "common_equity": row(bs, "Common Stock Equity", "Stockholders Equity"),
-            "ni_common": row(inc, "Net Income Common Stockholders", "Net Income"),
+            "ni_common": flows["ni_common"], "flow_basis": flows["basis"], "consensus": _consensus(t, flows["revenue"], info),
+            "fcf_margins": flows.get("margins", []),
             "dividend": float(info.get("dividendRate") or 0.0),"name": info.get("shortName", ticker), "ticker": ticker, "hist": hist, "ohlc": ohlc,
             "price": float(hist.iloc[-1]), "shares": float(shares),
             "beta": float(info.get("beta") or 1.0),
@@ -85,13 +87,127 @@ def fetch_live(ticker):
             # cash + short-term investments (Alphabet: $56B cash + $209B marketable securities)
             "cash": row(bs, "Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"),
             "balance_date": str(bs.columns.max().date()) if not bs.empty else "",
-            "revenue": row(inc, "Total Revenue", "Operating Revenue"), "ebitda": row(inc, "EBITDA", "Normalized EBITDA"),
-            "net_income": row(inc, "Net Income"),
+            "revenue": flows["revenue"], "ebitda": ebitda, "net_income": flows["net_income"],
             "equity": row(bs, "Stockholders Equity", "Common Stock Equity"),
-            "fcf0": row(cf, "Free Cash Flow"),
-            "fcf_hist": (cf.loc["Free Cash Flow"].dropna().astype(float).tolist() if "Free Cash Flow" in cf.index else []),
+            "fcf0": fcf0, "fcf_hist": flows["fcf_hist"],
             "news": [x for x in news if x],
-            "source": f"yfinance, pulled {date.today().isoformat()}", "synthetic": False} | _fx_fix(info))
+            "source": f"yfinance, pulled {date.today().isoformat()} · {flows['basis']}", "synthetic": False} | _fx_fix(info))
+
+
+def _ttm(t, info, inc, cf, row):
+    """Revenue, EBITDA, net income and free cash flow for the LAST 12 MONTHS, not the last fiscal year.
+    The fiscal year can be up to a year old (Broadcom in Dec 2026: FY ended Oct 2025, net income $23B,
+    while the last 12 months earned $45B). Sum of the last 4 quarterly statements; when Yahoo's summary
+    already includes a newer quarter (results announced, 10-Q not yet parsed), its 12-month figures win."""
+    out = {"revenue": row(inc, "Total Revenue", "Operating Revenue"), "ebitda": row(inc, "EBITDA", "Normalized EBITDA"),
+           "net_income": row(inc, "Net Income"), "ni_common": row(inc, "Net Income Common Stockholders", "Net Income"),
+           "fcf0": row(cf, "Free Cash Flow"),
+           "fcf_hist": cf.loc["Free Cash Flow"].dropna().astype(float).tolist() if "Free Cash Flow" in cf.index else [],
+           "basis": f"fiscal year to {inc.columns.max().date()}" if not inc.empty else "fiscal year"}
+    try:      # free cash flow margin of each fiscal year (for the normalised starting cash flow)
+        rn = next((n for n in ("Total Revenue", "Operating Revenue") if n in inc.index), None)
+        rv = inc.loc[rn] if rn else None
+        fc = cf.loc["Free Cash Flow"] if "Free Cash Flow" in cf.index else None
+        out["margins"] = [float(fc[c] / rv[c]) for c in sorted(inc.columns, reverse=True)[:3]
+                          if rv is not None and fc is not None and c in fc.index and pd.notna(fc[c]) and pd.notna(rv[c]) and rv[c]]
+    except Exception:
+        out["margins"] = []
+    try:
+        qi, qc = t.quarterly_income_stmt, t.quarterly_cashflow
+        last_fy = inc.columns.max() if not inc.empty else None
+        if qi.empty or (last_fy is not None and qi.columns.max() <= last_fy):
+            return out
+        cols = sorted(qi.columns, reverse=True)[:4]
+
+        def q4(df, *names):
+            for n in names:
+                if n in df.index:
+                    v = df.loc[n, [c for c in cols if c in df.columns]]
+                    if len(v) == 4 and v.notna().all():
+                        return float(v.sum())
+            return np.nan
+        ttm = {"revenue": q4(qi, "Total Revenue", "Operating Revenue"), "ebitda": q4(qi, "EBITDA", "Normalized EBITDA"),
+               "net_income": q4(qi, "Net Income"), "ni_common": q4(qi, "Net Income Common Stockholders", "Net Income"),
+               "fcf0": q4(qc, "Free Cash Flow")}
+        end = cols[0]
+        mrq = info.get("mostRecentQuarter")
+        if mrq and pd.Timestamp(mrq, unit="s") > end + pd.Timedelta(days=20):   # a newer quarter is out
+            for k, f in (("revenue", "totalRevenue"), ("ebitda", "ebitda"), ("net_income", "netIncomeToCommon"),
+                         ("ni_common", "netIncomeToCommon")):
+                if info.get(f):
+                    ttm[k] = float(info[f])
+            end = pd.Timestamp(mrq, unit="s")
+            out["basis"] = (f"last 12 months to {end.date()} (free cash flow to {cols[0].date()}, "
+                            f"the latest quarterly filing)")
+        else:
+            out["basis"] = f"last 12 months to {end.date()}"
+        for k, v in ttm.items():
+            if np.isfinite(v):
+                out[k] = v
+        if np.isfinite(ttm["fcf0"]):
+            out["fcf_hist"] = [ttm["fcf0"]] + out["fcf_hist"]
+            out["ttm_fcf_margin"] = ttm["fcf0"] / q4(qi, "Total Revenue", "Operating Revenue")
+    except Exception:
+        pass
+    if "ttm_fcf_margin" in out:
+        out["margins"] = [out["ttm_fcf_margin"]] + out.get("margins", [])
+    return out
+
+
+def normalised_fcf(c):
+    """Starting cash flow = last-12-month revenue x the MEDIAN free-cash-flow margin of the last 12 months and the
+    last 3 fiscal years. One year of record capex (Alphabet 2026: FCF margin 4% vs ~20% before) or a one-off
+    payment (Coca-Cola's Fairlife payout) then no longer sets the value of every future year."""
+    m = [x for x in c.get("fcf_margins", []) if np.isfinite(x)]
+    if len(m) < 2 or not np.isfinite(c.get("revenue", np.nan)):
+        return c["fcf0"]
+    return float(np.median(m) * c["revenue"])
+
+
+def _consensus(t, base_revenue, info=None):
+    """Analysts' revenue growth for the next two fiscal years, measured from the revenue the DCF starts on.
+    Yahoo's '0y' row is the fiscal year in progress: if it is almost over (its year-ago revenue is far below
+    the last 12 months) the next year ('+1y') is the first forecast year instead."""
+    try:
+        re_ = t.revenue_estimate
+        if re_ is None or re_.empty or not np.isfinite(base_revenue) or base_revenue <= 0:
+            return None
+        def val(p, c):
+            return float(re_.loc[p, c]) if p in re_.index and c in re_.columns and pd.notna(re_.loc[p, c]) else np.nan
+        y0, y0_ago, y1 = val("0y", "avg"), val("0y", "yearAgoRevenue"), val("+1y", "avg")
+        n = val("0y", "numberOfAnalysts")
+        info = info or {}
+        fye, mrq = info.get("lastFiscalYearEnd"), info.get("mostRecentQuarter")
+        # months of Yahoo's '0y' fiscal year still ahead of the last reported quarter
+        left = 12.0 if not (fye and mrq) else 12 - (pd.Timestamp(mrq, unit="s") - pd.Timestamp(fye, unit="s")).days / 30.4
+        if not np.isfinite(y0):
+            return None
+        if left >= 11:                                        # the year just ended: '0y' is entirely ahead
+            g1, g2 = y0 / base_revenue - 1, (y1 / y0 - 1) if np.isfinite(y1) else np.nan
+        elif left <= 6 and np.isfinite(y1):                   # '0y' is mostly reported: next year is the forecast
+            g1, g2 = y1 / y0 - 1, np.nan
+        elif np.isfinite(y0_ago) and y0_ago > 0:              # mid-year: the year's growth rate
+            g1, g2 = y0 / y0_ago - 1, (y1 / y0 - 1) if np.isfinite(y1) else np.nan
+        else:
+            return None
+        return {"g1": g1, "g2": None if not np.isfinite(g2) else g2, "analysts": int(n) if np.isfinite(n) else None}
+    except Exception:
+        return None
+
+
+def default_growth(c):
+    """Default growth path: start at the analysts' revenue growth, fade in a straight line to 6% by year 5
+    (or stay flat if already below). FCF is assumed to grow with revenue (constant FCF margin)."""
+    cons = c.get("consensus")
+    if c.get("kind") == "bank":
+        return 0.08, 0.01, "analyst assumption (book value growth)"
+    if not cons:
+        return 0.08, 0.01, "no analyst estimates: 8% placeholder"
+    g0 = float(min(max(cons["g1"], -0.2), 1.0))
+    target = min(max(g0, G_TERM), 0.06)            # year-5 growth: 6% for fast growers, terminal rate for shrinking ones
+    fade = (g0 - target) / 4
+    src = f"analysts' revenue growth ({cons['analysts'] or '?'} analysts), moving to {target:.1%} by year 5"
+    return g0, fade, src
 
 
 FIN_KEYS = ("debt", "cash", "revenue", "ebitda", "net_income", "equity", "fcf0", "common_equity", "ni_common")
@@ -186,6 +302,13 @@ def check_inputs(c):
 
 
 # ---------- 2. Analysis ------------------------------------------------------
+def scenario_paths(base):
+    """Bear / bull around the company's own base path: each year's growth -/+ 35% of itself (at least 3 points).
+    Fixed 4% / 12% paths were meaningless next to a +68% consensus (Broadcom) or a shrinking company."""
+    b = np.asarray(base, dtype=float)
+    d = np.maximum(0.03, 0.35 * np.abs(b))
+    return {"Bear": tuple(b - d), "Base": tuple(b), "Bull": tuple(b + d)}
+
 def analyse(c, peers, growth_path=SCENARIO_PATHS["Base"]):
     mc = c["price"] * c["shares"]
     ke = capm(RF, c["beta"], ERP)
@@ -199,7 +322,7 @@ def analyse(c, peers, growth_path=SCENARIO_PATHS["Base"]):
     sens = sensitivity(c["fcf0"], growth_path, nd, c["shares"],
                        [w - .01, w, w + .01], [G_TERM - .005, G_TERM, G_TERM + .005])
     scen = {k: dcf(c["fcf0"], p, w, G_TERM, nd, c["shares"])["value_per_share"]
-            for k, p in SCENARIO_PATHS.items()}
+            for k, p in scenario_paths(growth_path).items()}
     try:
         implied_g = reverse_dcf(c["price"], c["fcf0"], w, G_TERM, nd, c["shares"])
     except ValueError:
@@ -231,7 +354,7 @@ def analyse_bank(c, peers, growth_path=SCENARIO_PATHS["Base"], roe_lr=0.0):
     kes, gs = [ke - .01, ke, ke + .01], [G_TERM - .005, G_TERM, G_TERM + .005]
     sens = pd.DataFrame([[excess_return(bv, roe, growth_path, k, x, c["shares"], lr)["value_per_share"] for x in gs]
                          for k in kes], index=[f"{k:.1%}" for k in kes], columns=[f"{x:.1%}" for x in gs])
-    scen = {k: excess_return(bv, roe, p, ke, G_TERM, c["shares"], lr)["value_per_share"] for k, p in SCENARIO_PATHS.items()}
+    scen = {k: excess_return(bv, roe, p, ke, G_TERM, c["shares"], lr)["value_per_share"] for k, p in scenario_paths(growth_path).items()}
     return {"kind": "bank", "wacc": ke, "ke": ke, "dcf": d, "comps": comps, "implied": implied, "ratios": ratios,
             "sens": sens, "scenarios": scen, "implied_growth": np.nan, "roe": roe, "book_value": bv, "roe_lr": lr,
             "roe_lr_default": default_roe_lr(roe, ke),

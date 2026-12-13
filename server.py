@@ -74,12 +74,22 @@ def _equity(ticker, peers, offline, rf, erp, g, g0, fade, fcf_basis, beta, roe_l
         c = cached(("co", ticker), lambda: T.fetch_live(ticker))
         pe = cached(("peers", peers), lambda: T.live_peers(list(peers)))
     c = dict(c)
+    c["fcf_latest"] = c["fcf0"]
+    c["fcf_normalised"] = T.normalised_fcf(c) if not c.get("synthetic") else c["fcf0"]
     if fcf_basis == "avg3" and len(c.get("fcf_hist", [])) >= 3:
         c["fcf0"] = float(np.mean(c["fcf_hist"][:3]))
+    elif fcf_basis == "normalised":
+        c["fcf0"] = c["fcf_normalised"]
     if beta and beta > 0:
         c["beta"] = beta
     warns = T.check_inputs(c)
-    path = [max(g0 - fade * i, 0.0) for i in range(5)]
+    dg0, dfade, gsrc = T.default_growth(c)
+    c["growth_default"] = {"g0": dg0, "fade": dfade, "source": gsrc}
+    if g0 is None or g0 <= -0.9:          # not set by the user: start from the analysts' consensus
+        g0 = dg0
+    if fade is None or fade < 0:
+        fade = dfade
+    path = [g0 - fade * i for i in range(5)]
     with LOCK:
         T.RF, T.ERP, T.G_TERM = rf, erp, g
         if c.get("kind") == "bank":                # banks, insurers, lenders: book value + ROE, not cash flow
@@ -132,7 +142,7 @@ def _peers(tk, peers, offline):
 
 @app.get("/api/equity")
 def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
-           erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
+           erp: float = 0.05, g: float = 0.025, g0: float = -1.0, fade: float = -1.0, fcf_basis: str = "normalised",
            beta: float = 0.0, roe_lr: float = 0.0):
     tk = ticker.strip().upper()
     pl = _peers(tk, peers, offline)
@@ -161,6 +171,9 @@ def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: fl
         "comps": frame(a["comps"]), "implied": {k: num(v) for k, v in a["implied"].items()},
         "ratios": {k: num(v) for k, v in a["ratios"].items()}, "tear_sheet": tear, "peers": list(pl),
         "kind": a.get("kind", "company"), "industry": c.get("industry", ""),
+        "growth_default": c.get("growth_default"), "flow_basis": c.get("flow_basis", ""),
+        "fcf_options": {"latest": num(c.get("fcf_latest")), "normalised": num(c.get("fcf_normalised")),
+                        "margins": [float(x) for x in c.get("fcf_margins", [])]},
         "bank": {"roe": num(a.get("roe")), "roe_lr": num(a.get("roe_lr")), "roe_lr_default": num(a.get("roe_lr_default")),
                  "implied_roe": num(a.get("implied_roe")), "book_value": num(a.get("book_value")),
                  "roe_path": [float(x) for x in a["dcf"].get("roe_path", [])]} if a.get("kind") == "bank" else None,
@@ -169,7 +182,7 @@ def equity(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: fl
 
 @app.get("/api/equity/excel")
 def equity_excel(ticker: str = "GOOGL", peers: str = "", offline: bool = False, rf: float = 0.043,
-                 erp: float = 0.05, g: float = 0.025, g0: float = 0.08, fade: float = 0.01, fcf_basis: str = "latest",
+                 erp: float = 0.05, g: float = 0.025, g0: float = -1.0, fade: float = -1.0, fcf_basis: str = "normalised",
                  beta: float = 0.0, roe_lr: float = 0.0):
     tk = ticker.strip().upper()
     pl = _peers(tk, peers, offline)

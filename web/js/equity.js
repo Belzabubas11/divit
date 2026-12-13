@@ -1,7 +1,7 @@
 /* Project 01 — Equity Research Terminal */
 (function () {
   const { F, C } = Charts;
-  const DEF = { rf: 0.043, erp: 0.05, g: 0.025, g0: 0.08, fade: 0.01, fcf_basis: "latest", beta: 0 };
+  const DEF = { rf: 0.043, erp: 0.05, g: 0.025, g0: -1, fade: -1, fcf_basis: "normalised", beta: 0 };   // g0/fade -1 = analysts' consensus
   const S = Object.assign({ ticker: "GOOGL", peers: "MSFT,META,AMZN", offline: false, view: "desk", range: "1Y" }, DEF);
   let last = null, dataBeta = null, chart = null, req = 0;
   let comp = [], compFor = null;                 // ranked top-5 competitors and the ticker they belong to
@@ -15,9 +15,9 @@
       means: "The extra yearly return investors want for owning shares instead of bonds." },
     { k: "beta", name: "Beta", lib: "beta", min: 0.2, max: 2.5, step: 0.05, fmt: v => v.toFixed(2),
       means: "How much the stock swings with the market. 1 = moves with it; 0.5 = half as much." },
-    { k: "g0", name: "Next-year FCF growth", lib: "discounted-cash-flow-dcf", min: -0.05, max: 0.25, step: 0.005, fmt: v => F.pct(v, 1),
+    { k: "g0", name: "Next-year FCF growth", lib: "discounted-cash-flow-dcf", min: -0.2, max: 1, step: 0.005, fmt: v => F.pct(v, 1),
       means: "How fast free cash flow grows in year 1 of the 5-year forecast." },
-    { k: "fade", name: "Growth fade per year", lib: "discounted-cash-flow-dcf", min: 0, max: 0.04, step: 0.0025, fmt: v => F.pct(v, 2),
+    { k: "fade", name: "Growth fade per year", lib: "discounted-cash-flow-dcf", min: -0.05, max: 0.25, step: 0.0025, fmt: v => F.pct(v, 2),
       means: "How much growth slows each year as the company matures." },
     { k: "g", name: "Terminal growth", lib: "perpetuity-gordon-growth-model", min: 0, max: 0.04, step: 0.0025, fmt: v => F.pct(v, 2),
       means: "Growth forever after year 5. Keep it at or below long-run GDP growth (~2–3%)." },
@@ -62,7 +62,7 @@
   }
 
   async function research(t, manual) {
-    S.ticker = t; S.beta = 0; dataBeta = null; S.roe_lr = 0;
+    S.ticker = t; S.beta = 0; dataBeta = null; S.roe_lr = 0; S.g0 = -1; S.fade = -1;
     const out = UI.$("#eq"); const my = ++req;
     if (manual || compFor === t) {                // same company: use the rows as typed
       const typed = UI.$$("#comp .cp").map(i => i.value.trim().toUpperCase()).filter(Boolean);
@@ -133,7 +133,7 @@
         <div class="grid g2" style="margin-top:12px">
           <div class="panel"><div class="kicker" style="color:var(--dim)">Starting cash flow</div>
             <div style="display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap"><div id="fcfb"></div>
-            <span class="note">${UI.lib("free-cash-flow-base", "Why it matters")}: every forecast year grows from this number.</span></div></div>
+            <span class="note" id="fcfnote">${UI.lib("free-cash-flow-base", "Why it matters")}: every forecast year grows from this number.</span></div></div>
           <div class="panel"><div class="kicker" style="color:var(--dim)">Fixed inputs</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px" id="fixed"></div></div>
         </div>
@@ -194,10 +194,14 @@
       UI.$("#fixed").innerHTML = [`ROE today ${F.pct(d.bank.roe, 1)} · net income to common ÷ common equity`, `Valued as: ${d.industry || "financial company"} · excess-return model`]
         .map(t => `<span class="chip">🔒 ${t}</span>`).join("");
     } else {
-      UI.seg(UI.$("#fcfb"), [["latest", "Latest year"], ["avg3", "3-year average"]], S.fcf_basis, v => { S.fcf_basis = v; rerun(); });
+      UI.seg(UI.$("#fcfb"), FCFB, S.fcf_basis, v => { S.fcf_basis = v; rerun(); });
+      const o = d.fcf_options || {};
+      if (o.margins && o.margins.length > 1) UI.$("#fcfnote").innerHTML = `${UI.lib("free-cash-flow-base", "Why it matters")}: every forecast year grows from this number.
+        Normalised = last-12-month revenue × the median free-cash-flow margin (${o.margins.map(m => F.pct(m, 0)).join(", ")}; latest first) = <b>${F.big(o.normalised)}</b>
+        vs <b>${F.big(o.latest)}</b> in the last 12 months. ${d.flow_basis ? "Figures: " + d.flow_basis + "." : ""}`;
       UI.$("#fixed").innerHTML = ["Tax rate", "Pre-tax cost of debt"].map(k => `<span class="chip">🔒 ${k} ${F.pct(d.assumptions[k].value, 1)} · ${d.assumptions[k].source}</span>`).join("");
     }
-    UI.$("#reset").onclick = () => { Object.assign(S, DEF); S.beta = 0; S.roe_lr = 0; dialsFor(d).forEach(dl => syncDial(UI.$(`.dial[data-k=${dl.k}]`), dl)); UI.seg(UI.$("#fcfb"), [["latest", "Latest year"], ["avg3", "3-year average"]], S.fcf_basis, v => { S.fcf_basis = v; rerun(); }); rerun(); };
+    UI.$("#reset").onclick = () => { Object.assign(S, DEF); S.beta = 0; S.roe_lr = 0; dialsFor(d).forEach(dl => syncDial(UI.$(`.dial[data-k=${dl.k}]`), dl)); UI.seg(UI.$("#fcfb"), FCFB, S.fcf_basis, v => { S.fcf_basis = v; rerun(); }); rerun(); };
     UI.$("#xl").onclick = () => UI.download("/api/equity/excel?" + qs(), {}, d.ticker + "_valuation.xlsx");
     UI.$("#mdl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([last.tear_sheet], { type: "text/markdown" })); a.download = last.ticker + "_tear_sheet.md"; a.click(); };
 
@@ -240,19 +244,21 @@
   }
 
   const BK = () => last && last.kind === "bank";
+  const FCFB = [["normalised", "Normalised"], ["latest", "Last 12 months"], ["avg3", "3-year average"]];
   // banks: growth dials act on book value, plus a long-run ROE dial (excess-return model)
   const dialsFor = d => d.kind !== "bank" ? DIALS : [...DIALS.map(dl => dl.k === "g0"
       ? { ...dl, name: "Next-year book value growth", lib: "book-value", means: "How fast the bank's book value (shareholders' equity) grows in year 1." }
       : dl.k === "fade" ? { ...dl, means: "How much book value growth slows each year." } : dl),
     { k: "roe_lr", name: "Long-run ROE", lib: "return-on-equity", min: 0, max: 0.4, step: 0.0025, fmt: v => F.pct(v, 2),
       means: "Return on equity from year 5 on. Default: half of today's edge over the cost of equity lasts; below it, ROE recovers to it." }];
-  const cur_ = dl => dl.k === "beta" ? (S.beta || dataBeta || 1) : dl.k === "roe_lr" ? (S.roe_lr || (last && last.bank && last.bank.roe_lr_default) || 0.1) : S[dl.k];
+  const GD = () => (last && last.growth_default) || { g0: 0.08, fade: 0.01, source: "analyst assumption" };
+  const cur_ = dl => (dl.k === "g0" || dl.k === "fade") && S[dl.k] === -1 ? GD()[dl.k] : dl.k === "beta" ? (S.beta || dataBeta || 1) : dl.k === "roe_lr" ? (S.roe_lr || (last && last.bank && last.bank.roe_lr_default) || 0.1) : S[dl.k];
   function syncDial(el, dl) {
-    const v = cur_(dl), def = dl.k === "beta" ? dataBeta : dl.k === "roe_lr" ? last && last.bank && last.bank.roe_lr_default : DEF[dl.k];
+    const v = cur_(dl), def = dl.k === "g0" || dl.k === "fade" ? GD()[dl.k] : dl.k === "beta" ? dataBeta : dl.k === "roe_lr" ? last && last.bank && last.bank.roe_lr_default : DEF[dl.k];
     UI.$(".v", el).textContent = dl.fmt(v); UI.$("input", el).value = v;
     const changed = def != null && Math.abs(v - def) > 1e-9;
     el.classList.toggle("changed", changed);
-    UI.$(".src", el).textContent = changed ? `changed · default ${dl.fmt(def)}` : SRC[dl.k];
+    UI.$(".src", el).textContent = changed ? `changed · default ${dl.fmt(def)}` : (dl.k === "g0" || dl.k === "fade") && !BK() ? GD().source : SRC[dl.k];
   }
   const rerun = UI.debounce(() => run(false), 280);
 
@@ -277,9 +283,9 @@
       ${chip(UI.lib("wacc", "WACC"), F.pct(d.wacc, 2), 1)}<span>→ discount 5y FCF + terminal →</span>
       ${chip("Value / share", cur + fv.toFixed(2), 2)}</div>`;
     UI.$("#gpath").innerHTML = d.growth_path.map((g, i) => `<div style="flex:1;text-align:center">
-      <div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.max(4, Math.abs(g) / 0.25 * 70)}px;border-radius:6px;background:${g >= 0 ? "var(--accent)" : "var(--bad)"};box-shadow:0 0 14px rgba(var(--accent-rgb),.4)"></div></div>
+      <div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.min(70, Math.max(4, Math.abs(g) / Math.max(0.25, ...d.growth_path.map(Math.abs)) * 70))}px;border-radius:6px;background:${g >= 0 ? "var(--accent)" : "var(--bad)"};box-shadow:0 0 14px rgba(var(--accent-rgb),.4)"></div></div>
       <div class="mono" style="margin-top:6px">${F.pct(g, 1)}</div><div class="note">Year ${i + 1}</div></div>`).join("") +
-      `<div style="flex:1;text-align:center;border-left:1px dashed var(--line-2)"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.max(4, S.g / 0.25 * 70)}px;border-radius:6px;background:var(--latte)"></div></div><div class="mono" style="margin-top:6px">${F.pct(S.g, 1)}</div><div class="note">forever</div></div>`;
+      `<div style="flex:1;text-align:center;border-left:1px dashed var(--line-2)"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.min(70, Math.max(4, S.g / Math.max(0.25, ...d.growth_path.map(Math.abs)) * 70))}px;border-radius:6px;background:var(--latte)"></div></div><div class="mono" style="margin-top:6px">${F.pct(S.g, 1)}</div><div class="note">forever</div></div>`;
 
     // bridge
     const nd = d.inputs.debt - d.inputs.cash;
@@ -346,9 +352,9 @@
       ${chip("Book value", F.big(b.book_value))}<span>+ PV of profit above the cost of equity →</span>
       ${chip("Value / share", cur + fv.toFixed(2), 2)}</div>`;
     UI.$("#gpath").innerHTML = d.growth_path.map((g, i) => `<div style="flex:1;text-align:center">
-      <div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.max(4, Math.abs(g) / 0.25 * 70)}px;border-radius:6px;background:${g >= 0 ? "var(--accent)" : "var(--bad)"}"></div></div>
+      <div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.min(70, Math.max(4, Math.abs(g) / Math.max(0.25, ...d.growth_path.map(Math.abs)) * 70))}px;border-radius:6px;background:${g >= 0 ? "var(--accent)" : "var(--bad)"}"></div></div>
       <div class="mono" style="margin-top:6px">${F.pct(g, 1)}</div><div class="note">Year ${i + 1} · ROE ${F.pct(b.roe_path[i], 1)}</div></div>`).join("") +
-      `<div style="flex:1;text-align:center;border-left:1px dashed var(--line-2)"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.max(4, S.g / 0.25 * 70)}px;border-radius:6px;background:var(--latte)"></div></div><div class="mono" style="margin-top:6px">${F.pct(S.g, 1)}</div><div class="note">forever · ROE ${F.pct(b.roe_lr, 1)}</div></div>`;
+      `<div style="flex:1;text-align:center;border-left:1px dashed var(--line-2)"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.min(70, Math.max(4, S.g / Math.max(0.25, ...d.growth_path.map(Math.abs)) * 70))}px;border-radius:6px;background:var(--latte)"></div></div><div class="mono" style="margin-top:6px">${F.pct(S.g, 1)}</div><div class="note">forever · ROE ${F.pct(b.roe_lr, 1)}</div></div>`;
     Charts.bridge(UI.$("#bridge"), [
       { label: "Book", value: b.book_value, sub: "today" },
       ...d.dcf.pv_fcf_years.map((v, i) => ({ label: "Y" + (i + 1), value: v, sub: "PV excess" })),
