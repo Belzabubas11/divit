@@ -28,6 +28,22 @@ MAP = {
 # second-choice rows on another statement, used year by year where the main rows are blank
 FALLBACK = {"Depreciation": [("inc", "Reconciled Depreciation")],
             "Operating Income": [("inc", "Total Operating Income As Reported")]}
+# extra lines for the rule-book metrics (same names as sec_loader.EXTRA_FLOW / EXTRA_STOCK); blank stays blank
+EXTRA = {
+    "EPS Diluted": ("inc", ["Diluted EPS"]), "Pre-tax Income": ("inc", ["Pretax Income"]),
+    "Income Tax": ("inc", ["Tax Provision"]), "R&D": ("inc", ["Research And Development"]),
+    "SG&A": ("inc", ["Selling General And Administration"]), "Stock-based Comp": ("cf", ["Stock Based Compensation"]),
+    "Dividends Paid": ("cf", ["Cash Dividends Paid", "Common Stock Dividend Paid"]),
+    "Buybacks": ("cf", ["Repurchase Of Capital Stock", "Common Stock Payments"]),
+    "Stock Issued": ("cf", ["Common Stock Issuance"]), "Debt Issued": ("cf", ["Long Term Debt Issuance"]),
+    "Debt Repaid": ("cf", ["Long Term Debt Payments"]), "Interest Paid": ("cf", ["Interest Paid Supplemental Data"]),
+    "Acquisitions": ("cf", ["Purchase Of Business"]),
+    "Accounts Payable": ("bs", ["Accounts Payable"]), "Goodwill": ("bs", ["Goodwill"]),
+    "Intangibles": ("bs", ["Other Intangible Assets"]), "Gross PP&E": ("bs", ["Gross PPE"]),
+    "Long-term Debt": ("bs", ["Long Term Debt"]), "Shares Outstanding": ("bs", ["Ordinary Shares Number", "Share Issued"]),
+    "Minority Interest": ("bs", ["Minority Interest"]), "Preferred Stock": ("bs", ["Preferred Stock"]),
+}
+OUTFLOWS = ("Dividends Paid", "Buybacks", "Acquisitions", "Debt Repaid", "Interest Paid")
 
 
 def from_statements(inc, bs, cf, verbose=True, quarterly=False):
@@ -84,13 +100,49 @@ def from_statements(inc, bs, cf, verbose=True, quarterly=False):
         out.loc["Inventory"] = out.loc["Inventory"].fillna(0.0)
     # annual -> "FY2025"; quarterly -> calendar quarter of the period end, e.g. "Q3 2026"
     mid = lambda c: c - pd.Timedelta(days=45)        # label by the middle of the quarter (fiscal calendars)
-    ends = {(f"Q{(mid(c).month - 1) // 3 + 1} {mid(c).year}" if quarterly else f"FY{(c - pd.Timedelta(days=15)).year}"): str(c)[:10] for c in out.columns}
-    out.columns = [f"Q{(mid(c).month - 1) // 3 + 1} {mid(c).year}" if quarterly else f"FY{(c - pd.Timedelta(days=15)).year}" for c in out.columns]
+    labels = {c: (f"Q{(mid(c).month - 1) // 3 + 1} {mid(c).year}" if quarterly else f"FY{(c - pd.Timedelta(days=15)).year}") for c in out.columns}
+    if len(set(labels.values())) < len(labels):          # fiscal quarters straddling calendar ones (Costco)
+        labels = {c: f"{c:%b %Y}" for c in out.columns}
+    ends = {labels[c]: str(c)[:10] for c in out.columns}
+    extras = {}
+    for name, (which, names) in EXTRA.items():
+        d = {}
+        for n in names:
+            if n in src[which].index:
+                for c in out.columns:
+                    v = src[which].loc[n, c] if c in src[which].columns else np.nan
+                    if pd.notna(v) and labels[c] not in d:
+                        d[labels[c]] = abs(float(v)) if name in OUTFLOWS else float(v)
+        extras[name] = d
+    out.columns = [labels[c] for c in out.columns]
+    # lines Yahoo has for no period at all: interest expense = not reported separately (0); the lines some business
+    # models lack (insurers: no cost of sales or current assets) stay blank and their ratios show —
+    from sec_loader import CORE, NOT_ALWAYS
+    pre = []
+    if out.loc["Interest Expense"].isna().all():
+        out.loc["Interest Expense"] = 0.0
+        pre.append("Interest Expense set to 0: Yahoo has no separate interest line for this company")
+    optional = [r for r in NOT_ALWAYS if r in out.index and out.loc[r].isna().all()]
+    if optional:
+        pre.append(f"Not reported: {', '.join(optional)}; ratios that use them show —")
+    need = [r for r in out.index if r not in optional]
     # Yahoo's oldest year is often half-empty: drop years with blanks, keep the clean recent ones
-    clean = out.loc[:, out.notna().all()]
-    gaps = {c: [r for r in out.index if pd.isna(out.loc[r, c])] for c in out.columns if c not in clean.columns}
-    clean.attrs["notes"] = [f"{c} left out: Yahoo has no {', '.join(r)}" for c, r in gaps.items()]
+    clean = out.loc[:, out.loc[need].notna().all()]
+    if clean.shape[1] < 2:                       # too few complete years: drop only years missing a core line, fill the rest
+        clean = out.loc[:, out.loc[CORE].notna().all()].copy()
+        for r in need:
+            row = clean.loc[r].astype(float)
+            if row.isna().any() and not row.isna().all():
+                clean.loc[r] = row.ffill().bfill()
+                clean.attrs.setdefault("filled", {})[r] = list(row.index[row.isna()])
+                pre.append(f"{r} not in Yahoo for {', '.join(row.index[row.isna()])}: the nearest period's value is used")
+    gaps = {c: [r for r in need if pd.isna(out.loc[r, c])] for c in out.columns if c not in clean.columns}
+    filled = dict(clean.attrs.get("filled", {}))
+    clean.attrs["notes"] = pre + [f"{c} left out: Yahoo has no {', '.join(r)}" for c, r in gaps.items()]
     clean.attrs["ends"] = ends
+    clean.attrs["optional"] = optional
+    clean.attrs["filled"] = filled
+    clean.attrs["extras"] = extras
     out.attrs["ends"] = ends
     lab = lambda c: f"Q{((c - pd.Timedelta(days=45)).month - 1) // 3 + 1} {(c - pd.Timedelta(days=45)).year}" if quarterly else f"FY{(c - pd.Timedelta(days=15)).year}"
     if rebuilt:

@@ -9,7 +9,9 @@ import gzip
 import json
 import os
 import tempfile
+import re
 import time
+import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 
@@ -18,9 +20,11 @@ import pandas as pd
 
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
+SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
+NAME_SEARCH_URL = "https://efts.sec.gov/LATEST/search-index?keysTyped={q}"   # EDGAR's company-name lookup
 CACHE_DIR = os.path.join(tempfile.gettempdir(), "divit_sec")
 CACHE_HOURS = 12
-N_QUARTERS, N_YEARS = 8, 5
+N_QUARTERS, N_YEARS = 12, 6        # 12 quarters = 3 TTM years for the metrics; the page shows 8
 
 # engine row -> priority-ordered XBRL tags (first tag with a value for a period wins, period by period)
 FLOW = {
@@ -32,16 +36,25 @@ FLOW = {
     "Operating Income": ["OperatingIncomeLoss", "ProfitLossFromOperatingActivities"],
     "Interest Expense": ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt",
                          "InterestAndDebtExpense", "FinanceCosts"],
-    "Net Income": ["NetIncomeLoss", "ProfitLossAttributableToOwnersOfParent", "ProfitLoss"],
+    # attributable to the company's shareholders first; ProfitLoss (incl. minority interests) only as a last resort
+    "Net Income": ["NetIncomeLoss", "ProfitLossAttributableToOwnersOfParent",
+                   "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss"],
     "Depreciation": ["DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet",
                      "DepreciationAndAmortization", "Depreciation", "DepreciationAndAmortisationExpense"],
     "Operating Cash Flow": ["NetCashProvidedByUsedInOperatingActivities",
                             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
                             "CashFlowsFromUsedInOperatingActivities"],
     "Capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
-              "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"],
+              "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+              "PaymentsToExploreAndDevelopOilAndGasProperties", "PaymentsToAcquireOilAndGasPropertyAndEquipment"],
 }
+# a blank line is only "not reported" (= 0) if no tag mentions it; otherwise the company reports it under another
+# tag (Exxon: energy inventory + parts; Sysco: net interest) and Yahoo fills it
+HINTS = {"Inventory": "Inventor", "Interest Expense": "InterestPaid"}
 GROSS_PROFIT = ["GrossProfit"]
+# single-step income statements whose revenue line carries the company's own tag (APA "Total revenues and other"):
+# revenue = costs and expenses + pre-tax income
+COSTS_AND_EXPENSES = ["CostsAndExpenses"]
 # companies that report no operating-income line (Eli Lilly): pre-tax income + interest expense stands in
 PRETAX = ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
           "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
@@ -68,11 +81,57 @@ STOCK = {
 LIABILITIES = ["Liabilities"]
 EQUITY_INCL_NCI = ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "Equity"]
 NCI = ["MinorityInterest"]
-DEBT_NONCURRENT = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations", "NoncurrentPortionOfNoncurrentBorrowings"]
-DEBT_CURRENT = ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "DebtCurrent"]
+DEBT_NONCURRENT = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations", "NoncurrentPortionOfNoncurrentBorrowings",
+                   "ConvertibleDebtNoncurrent", "ConvertibleNotesPayableNoncurrent"]      # convertibles only (Snowflake)
+DEBT_CURRENT = ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "DebtCurrent",
+                "ConvertibleDebtCurrent", "ConvertibleNotesPayableCurrent"]
 DEBT_TOTAL = ["LongTermDebt", "DebtLongtermAndShorttermCombinedAmount"]          # some filers tag only the total
 DEBT_SHORT = ["ShortTermBorrowings", "CommercialPaper", "ShorttermBorrowings"]
+# companies with no long-term-debt total (REITs such as Realty Income: notes + term loans + mortgages): one tag per group
+DEBT_PARTS = [["NotesPayable", "SeniorNotes", "UnsecuredDebt", "LongTermNotesPayable"], ["LoansPayable", "UnsecuredLongTermDebt"],
+              ["SecuredDebt", "SecuredLongTermDebt"], ["ConvertibleNotesPayable"]]
 
+
+# extra lines for the rule book's metrics (data = 'sec+'): optional, a blank stays blank (the metric shows —).
+# Tag lists as measured in rulebook/check_coverage.py on 44 S&P 500 companies.
+EXTRA_FLOW = {
+    "Pre-tax Income": PRETAX + ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign"],
+    "Income Tax": ["IncomeTaxExpenseBenefit"],
+    "R&D": ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"],
+    "SG&A": ["SellingGeneralAndAdministrativeExpense", "GeneralAndAdministrativeExpense"],
+    "Sales & Marketing": ["SellingAndMarketingExpense", "SellingExpense"],
+    "Advertising": ["AdvertisingExpense", "MarketingAndAdvertisingExpense"],
+    "Stock-based Comp": ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"],
+    "Dividends Paid": ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock", "PaymentsOfOrdinaryDividends"],
+    "Buybacks": ["PaymentsForRepurchaseOfCommonStock"],
+    "Stock Issued": ["ProceedsFromIssuanceOfCommonStock", "ProceedsFromStockOptionsExercised",
+                     "ProceedsFromIssuanceOfCommonStockAndWarrants"],
+    "Debt Issued": ["ProceedsFromIssuanceOfLongTermDebt", "ProceedsFromIssuanceOfDebt",
+                    "ProceedsFromIssuanceOfSeniorLongTermDebt", "ProceedsFromDebtNetOfIssuanceCosts"],
+    "Debt Repaid": ["RepaymentsOfLongTermDebt", "RepaymentsOfDebt", "RepaymentsOfSeniorDebt"],
+    "Interest Paid": ["InterestPaidNet", "InterestPaid"],
+    "Acquisitions": ["PaymentsToAcquireBusinessesNetOfCashAcquired", "PaymentsToAcquireBusinessesGross"],
+    "Lease Cost": ["OperatingLeaseCost", "LeaseCost"],
+    "Dividends per Share": ["CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid"],
+    "EPS Diluted": ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"],
+}
+EXTRA_STOCK = {
+    "Accounts Payable": ["AccountsPayableCurrent", "AccountsPayableAndAccruedLiabilitiesCurrent"],
+    "Goodwill": ["Goodwill"],
+    "Intangibles": ["IntangibleAssetsNetExcludingGoodwill", "FiniteLivedIntangibleAssetsNet"],
+    "Gross PP&E": ["PropertyPlantAndEquipmentGross"],
+    "Long-term Debt": DEBT_NONCURRENT,
+    "Short-term Debt": ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "DebtCurrent"],
+    "Short-term Borrowings": ["ShortTermBorrowings", "CommercialPaper"],
+    "Lease Liabilities": ["OperatingLeaseLiability", "OperatingLeaseLiabilityNoncurrent"],
+    "Backlog (RPO)": ["RevenueRemainingPerformanceObligation"],
+    "Deferred Revenue": ["ContractWithCustomerLiabilityCurrent", "ContractWithCustomerLiability", "DeferredRevenueCurrent"],
+    "AOCI": ["AccumulatedOtherComprehensiveIncomeLossNetOfTax"],
+    "Preferred Stock": ["PreferredStockValue"],
+    "Minority Interest": ["MinorityInterest"],
+    "Shares Outstanding": ["CommonStockSharesOutstanding", "SharesOutstanding"],
+}
+EXTRA_ROWS = list(EXTRA_FLOW) + list(EXTRA_STOCK)
 
 STATEMENT_FORMS = ("10-K", "10-Q", "20-F", "40-F", "10-KT", "10-QT")
 
@@ -178,16 +237,16 @@ def _flows(points, additive=True):
     q, a = {}, {}
     for (s, e), f in latest.items():
         n = _days(s, e)
-        if 80 <= n <= 100:
+        if 80 <= n <= 120:                    # 12- to 16-week quarters (Costco, PepsiCo: Q4 = 16 weeks)
             q[e] = f
         elif 350 <= n <= 380:
             a[e] = f
     if additive:
         for (s, e), f in sorted(latest.items(), key=lambda kv: _days(*kv[0])):
-            if e in q or not 170 <= _days(s, e) <= 380:
+            if e in q or not 160 <= _days(s, e) <= 380:     # 24-week half years (Costco) are 168 days
                 continue
             for (s2, e2), f2 in latest.items():
-                if s2 == s and 80 <= _days(e2, e) <= 100:
+                if s2 == s and 80 <= _days(e2, e) <= 120:
                     q[e] = {**f, "val": f["val"] - f2["val"], "derived": True}
                     break
     return q, a
@@ -208,6 +267,13 @@ def _series(facts, tags, ccy, kind, additive=True):
             q.setdefault(e, f)
         for e, f in aa.items():
             a.setdefault(e, f)
+    if additive and len(tags) > 1:            # a company switched tags between 10-Qs (Alphabet's dividends, 2026):
+        merged = []                           # derive the missing quarters from all tags' year-to-date figures
+        for t in tags:
+            merged += _points(facts, t, ccy)
+        qq, _ = _flows(merged, additive)
+        for e, f in qq.items():
+            q.setdefault(e, f)
     return q, a
 
 
@@ -232,6 +298,17 @@ def quarter_label(end):
     return f"Q{(mid.month - 1) // 3 + 1} {mid.year}"
 
 
+def _labeler(ends, quarterly):
+    """Column labels. Quarters: the calendar quarter holding the period's middle; a company whose fiscal quarters
+    straddle calendar quarters so that two land in one (Costco: 12-12-12-16 weeks) is labelled by end month instead."""
+    from datetime import timedelta
+    if not quarterly:
+        return lambda e: f"FY{(_d(e) - timedelta(days=15)).year}"   # 52/53-week years ending early Jan = the year before
+    if len({quarter_label(e) for e in ends}) == len(ends):
+        return quarter_label
+    return lambda e: f"{_d(e):%b %Y}"
+
+
 def _contiguous(ends):
     run = []
     for e in sorted(ends):
@@ -239,6 +316,39 @@ def _contiguous(ends):
             run = []
         run.append(e)
     return run
+
+
+def _extras(facts, ccy, i, ends, lab):
+    """The rule book's extra lines for these period ends: {line: {label: value}}."""
+    extras = {}
+    derived = {}
+    for k, tags in EXTRA_FLOW.items():
+        ser = _series(facts, tags, ccy, "flow")[i]
+        extras[k] = {lab(e): float(ser[e]["val"]) for e in ends if e in ser}
+        if k in ("EPS Diluted", "Dividends per Share"):
+            derived[k] = [lab(e) for e in ends if e in ser and ser[e].get("derived")]
+    extras["_derived"] = derived
+    for k, tags in EXTRA_STOCK.items():
+        ser = _series(facts, tags, ccy, "stock")
+        extras[k] = {lab(e): float(v) for e in ends if not np.isnan(v := _at(ser, e))}
+    for k in ("Dividends Paid", "Buybacks", "Acquisitions", "Debt Repaid", "Interest Paid"):   # outflows as positive
+        extras[k] = {c: abs(v) for c, v in extras[k].items()}
+    # no balance-sheet share count -> the cover-page count of the filing for that period, with its own date
+    # (the metrics then use the close on that date, so the market cap is exact for that day)
+    dates = {}
+    cover = [p for p in _points(facts, "EntityCommonStockSharesOutstanding", ccy) if p.get("form") in ("10-K", "10-Q")]
+    for e in ends:
+        if lab(e) in extras["Shares Outstanding"]:
+            continue
+        near = [p for p in cover if 0 < _days(e, p["end"]) <= 120]
+        if near:
+            first = min(p["end"] for p in near)
+            same = [p for p in near if p["end"] == first]
+            if len({p["accn"] for p in same}) == 1 and len(same) == 1:     # one class only: several -> leave blank
+                extras["Shares Outstanding"][lab(e)] = float(same[0]["val"])
+                dates[lab(e)] = first
+    extras["_shares_date"] = dates
+    return extras
 
 
 # ------------------------------------------------------------------ banks
@@ -273,7 +383,11 @@ def is_bank(facts):
     """A deposit-taking lender: reports deposits and net interest income in the last two years."""
     g = facts.get("facts", {}).get("us-gaap", {})
     recent = lambda t: t in g and max((p["end"] for p in g[t]["units"].get("USD", [])), default="") >= str(date.today().year - 2)
-    return recent("Deposits") and recent("InterestIncomeExpenseNet")
+    if not (recent("Deposits") and recent("InterestIncomeExpenseNet")):
+        return False
+    dep = max((p for p in g["Deposits"]["units"].get("USD", []) if p.get("val") is not None), key=lambda p: p["end"])
+    assets = [p["val"] for p in g.get("Assets", {}).get("units", {}).get("USD", []) if p["end"] == dep["end"]]
+    return bool(assets) and dep["val"] > 0.1 * max(assets)          # a lender funds itself with deposits
 
 
 def bank_from_facts(facts, cik=None, quarterly=False):
@@ -306,7 +420,7 @@ def bank_from_facts(facts, cik=None, quarterly=False):
         cols[e] = c
     import bank as B
     out = pd.DataFrame(cols).reindex(B.REQUIRED)
-    lab = quarter_label if quarterly else (lambda e: f"FY{(_d(e) - timedelta(days=15)).year}")  # 52/53-week years ending early Jan = the year before
+    lab = _labeler(list(out.columns), quarterly)
     notes = ["Bank: analysed with bank ratios (net interest income, efficiency, capital, credit cost); "
              "cost of sales, inventory, Altman Z and Piotroski F do not apply"]
     for row in B.OPTIONAL:
@@ -320,10 +434,38 @@ def bank_from_facts(facts, cik=None, quarterly=False):
                         "derived": bool(f.get("derived")),
                         "url": f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace('-', '')}/{acc}-index.htm"
                         if cik and acc else ""})
+    ends_ = {lab(e): str(e)[:10] for e in out.columns}
+    extras = _extras(facts, ccy, i, out.columns, lab)
     out.columns = [lab(e) for e in out.columns]
-    out.attrs.update(notes=notes, filings=filings, currency=ccy, kind="bank", optional=list(B.OPTIONAL),
+    out.attrs.update(notes=notes, filings=filings, currency=ccy, kind="bank", optional=list(B.OPTIONAL), ends=ends_, extras=extras,
                      source="SEC EDGAR · 10-Q / 10-K filings")
     return out
+
+
+SPLITS = (2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40, 50, 100)
+
+
+def split_ratio(r):
+    """Share count jumped by a split ratio (within 3 %): k-for-1 -> k, 1-for-k reverse split -> 1/k, else None."""
+    for k in SPLITS:
+        if abs(r / k - 1) < 0.03:
+            return float(k)
+        if abs(r * k - 1) < 0.03:
+            return 1.0 / k
+    return None
+
+
+def _split_text(k):
+    return f"{int(round(k))}-for-1" if k >= 1 else f"1-for-{int(round(1 / k))} reverse"
+
+
+def _mentions(facts, word, since):
+    """Any non-zero fact since `since` under a tag whose name contains `word`."""
+    for ns in ("us-gaap", "ifrs-full"):
+        for t, v in facts.get("facts", {}).get(ns, {}).items():
+            if word in t and any(p.get("end", "") >= since and p.get("val") for pts in v.get("units", {}).values() for p in pts):
+                return True
+    return False
 
 
 # ------------------------------------------------------------------ main
@@ -341,8 +483,18 @@ def from_facts(facts, cik=None, quarterly=False):
     extra = {n: _series(facts, t, ccy, "stock") for n, t in
              (("liab", LIABILITIES), ("eq_nci", EQUITY_INCL_NCI), ("nci", NCI), ("d_nc", DEBT_NONCURRENT),
               ("d_c", DEBT_CURRENT), ("d_tot", DEBT_TOTAL), ("d_s", DEBT_SHORT))}
+    parts = [_series(facts, grp, ccy, "stock") for grp in DEBT_PARTS]
+    carrying = _series(facts, ["DebtInstrumentCarryingAmount"], ccy, "stock")   # cross-check for a mis-tagged total
+    debt_from_parts = []
     i = 0 if quarterly else 1
-    rev = flows["Revenue"][i]
+    rev = dict(flows["Revenue"][i])
+    ce = _series(facts, COSTS_AND_EXPENSES, ccy, "flow")[i]
+    derived_rev = []
+    for e, f in ce.items():                     # revenue under the company's own tag: costs + pre-tax income
+        if e not in rev and e in pt[i]:
+            rev[e] = {**f, "val": f["val"] + pt[i][e]["val"]}
+            derived_rev.append(e)
+    flows["Revenue"] = (rev, rev) if quarterly else (flows["Revenue"][0], rev)
     ends = _contiguous(rev)[-N_QUARTERS:] if quarterly else sorted(rev)[-N_YEARS:]
     if not ends:
         return None
@@ -363,10 +515,19 @@ def from_facts(facts, cik=None, quarterly=False):
             c[k] = _at(stock[k], e)
         x = {n: _at(s, e) for n, s in extra.items()}
         nz = lambda v: 0.0 if np.isnan(v) else v
-        if not np.isnan(x["d_nc"]) or not np.isnan(x["d_c"]):
-            debt = nz(x["d_nc"]) + nz(x["d_c"])
-        elif not np.isnan(x["d_tot"]):
+        pv = [v for v in (_at(ps, e) for ps in parts) if not np.isnan(v)]
+        if not np.isnan(x["d_nc"]):
+            debt = x["d_nc"] + nz(x["d_c"])
+        elif not np.isnan(x["d_tot"]):                 # a total (incl. the current part) beats a lone current portion
             debt = x["d_tot"]
+            ca_ = _at(carrying, e)
+            if not np.isnan(ca_) and debt < 0.3 * ca_:    # Prologis FY2021: LongTermDebt 0.2 bn vs 17.8 bn of notes
+                debt = ca_
+        elif pv:
+            debt = float(sum(pv))
+            debt_from_parts.append(e)
+        elif not np.isnan(x["d_c"]):
+            debt = x["d_c"]
         else:
             debt = np.nan
         c["Total Debt"] = (nz(debt) + nz(x["d_s"])) if not (np.isnan(debt) and np.isnan(x["d_s"])) else np.nan
@@ -384,14 +545,24 @@ def from_facts(facts, cik=None, quarterly=False):
              "Receivables", "Inventory", "Current Assets", "PP&E", "Total Assets", "Current Liabilities", "Total Debt",
              "Total Liabilities", "Equity", "Retained Earnings", "Shares", "Operating Cash Flow", "Capex"]
     out = out.reindex(order)
-    lab = quarter_label if quarterly else (lambda e: f"FY{(_d(e) - timedelta(days=15)).year}")  # 52/53-week years ending early Jan = the year before
+    lab = _labeler(list(out.columns), quarterly)
+    if any(e in derived_rev for e in out.columns):
+        notes.append(f"Revenue for {', '.join(lab(e) for e in out.columns if e in derived_rev)} = costs and expenses + pre-tax "
+                     "income: the company tags its revenue line with its own label, which the SEC's standard data leaves out")
+    if debt_from_parts:
+        notes.append(f"Total debt for {', '.join(lab(e) for e in debt_from_parts)} = notes + loans + secured debt: "
+                     "the company tags no long-term-debt total")
     if derived_oi:
         notes.append(f"Operating income not reported for {', '.join(lab(e) for e in derived_oi)}: pre-tax income + interest expense used")
     # lines a company simply does not report separately: 0 is the honest value, and the page says so
+    soft = {}
     for row, why in (("Inventory", "no inventory reported"), ("Interest Expense", "interest expense not reported separately"),
                      ("Total Debt", "no debt reported")):
         blank = out.loc[row].isna()
         if blank.any() and (row != "Total Debt" or blank.all()):       # a debt gap in one period is a real gap
+            if row in HINTS and _mentions(facts, HINTS[row], min(out.columns)):
+                soft[row] = why                                            # left blank for Yahoo; 0 only if it has none
+                continue
             notes.append(f"{row} set to 0 for {', '.join(lab(e) for e in out.columns[blank])}: {why}")
             out.loc[row] = out.loc[row].fillna(0.0)
     out.loc["Capex"] = out.loc["Capex"].abs()
@@ -403,19 +574,66 @@ def from_facts(facts, cik=None, quarterly=False):
         acc = f.get("accn", "")
         filings.append({"period": lab(e), "form": f.get("form", ""), "filed": f.get("filed", ""),
                         "derived": bool(f.get("derived")),
-                        "url": f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace('-', '')}/{acc}-index.htm"
+                        "url": f"https://www.sec.gov/Archives/edgar/data/{f.get('cik', cik)}/{acc.replace('-', '')}/{acc}-index.htm"
                         if cik and acc else ""})
     # short-term investments (marketable securities): not an engine line, shown with cash in "net cash"
     inv = {lab(e): float(v) for e in out.columns if not np.isnan(v := _at(invest, e))}
+    extras = _extras(facts, ccy, i, out.columns, lab)
+    extras["Short-term Investments"] = dict(inv)
+    for k, labs in extras["_derived"].items():
+        if labs:
+            notes.append(f"{'Diluted EPS' if k == 'EPS Diluted' else k} for {', '.join(labs)} = year-to-date minus the "
+                         "previous year-to-date (that quarter is not filed on its own, e.g. Q4 = 10-K year − 9 months); "
+                         "it can differ by a cent from the company's press release")
+    # stock splits: a later filing restates old share counts only for the years it repeats, and each line is restated
+    # in its own filing, so every share-based line is checked on its own (Nvidia FY2023: diluted shares already
+    # post-split in the FY2025 10-K, shares outstanding still pre-split in the FY2024 10-K)
+    cols_ = list(out.columns)
+
+    def split_factors(vals):
+        f = {c: 1.0 for c in cols_}
+        for j in range(len(cols_) - 1, 0, -1):
+            a, b = vals.get(cols_[j - 1]), vals.get(cols_[j])
+            if a and b and a > 0 and b > 0:
+                k = split_ratio(b * f[cols_[j]] / (a * f[cols_[j - 1]]))
+                if k:
+                    for c in cols_[:j]:
+                        f[c] *= k
+        return f
+
+    sh_row = out.loc["Shares"].astype(float)
+    f_sh = split_factors({c: sh_row[c] for c in cols_ if not np.isnan(sh_row[c])})
+    for c, k in f_sh.items():
+        if k != 1.0:
+            notes.append(f"Diluted shares for {lab(c)} adjusted for a stock split (x{k:g})")
+    out.loc["Shares"] = [sh_row[c] * f_sh[c] for c in cols_]
+    so = extras["Shares Outstanding"]
+    f_so = split_factors({c: so[lab(c)] for c in cols_ if lab(c) in so})
+    extras["Shares Outstanding"] = {lab(c): so[lab(c)] * f_so[c] for c in cols_ if lab(c) in so}
+    # EPS / DPS: of the split factors seen, take the one that makes reported EPS agree with net income / diluted shares
+    ks = sorted({1.0} | set(f_sh.values()) | set(f_so.values()))
+    f_eps = {}
+    for c in cols_:
+        e, ni_, sh_ = extras["EPS Diluted"].get(lab(c)), out.loc["Net Income", c], out.loc["Shares", c]
+        if e and not np.isnan(ni_) and sh_ and not np.isnan(sh_) and ni_ != 0:
+            implied = ni_ / sh_
+            f_eps[c] = min(ks, key=lambda k: abs(e / k - implied))
+    extras["EPS Diluted"] = {lab(c): v / f_eps.get(c, 1.0) for c in cols_ for v in [extras["EPS Diluted"].get(lab(c))] if v is not None}
+    extras["Dividends per Share"] = {lab(c): v / f_eps.get(c, f_so.get(c, 1.0)) for c in cols_
+                                     for v in [extras["Dividends per Share"].get(lab(c))] if v is not None}
     ends = {lab(e): str(e)[:10] for e in out.columns}
     out.columns = [lab(e) for e in out.columns]
     out.attrs.update(notes=notes, filings=filings, currency=ccy, source="SEC EDGAR · 10-Q / 10-K filings",
-                     investments=inv, ends=ends)
+                     investments=inv, ends=ends, soft_zero=soft, extras=extras)
     return out          # may still have blanks: the caller fills them (Yahoo) and then calls clean()
 
 
 # the lines a period cannot do without; a blank in any other line must not throw away a whole period
 CORE = ["Revenue", "Operating Income", "Net Income", "Total Assets", "Equity", "Operating Cash Flow"]
+# lines some business models simply do not have (insurers and REITs: no cost of sales, no current assets/liabilities,
+# no capex line): blank in every period = not reported; ratios that use them show — instead of the page failing
+NOT_ALWAYS = ["COGS", "Current Assets", "Current Liabilities", "Capex", "Receivables", "Inventory", "Depreciation",
+              "Retained Earnings", "PP&E"]
 
 
 def clean(out):
@@ -431,7 +649,16 @@ def clean(out):
             blank = row.isna()
             if blank.any() and not blank.all():
                 out.loc[r] = row.ffill().bfill()
+                filled = dict(out.attrs.get("filled", {}))         # the metrics treat these cells as not reported
+                filled[r] = list(row.index[blank])
+                out.attrs["filled"] = filled
                 notes.append(f"{r} not reported for {', '.join(out.columns[blank])}: the nearest period's value is used")
+    if out.attrs.get("kind") != "bank":
+        none = [r for r in NOT_ALWAYS if r in out.index and out.loc[r].isna().all()]
+        if none:
+            out.attrs["optional"] = list(out.attrs.get("optional", [])) + none
+            notes.append(f"Not reported by this company: {', '.join(none)} (usual for insurers, REITs and companies "
+                         "without a classified balance sheet); ratios that use them show —")
     req = [r for r in out.index if r not in out.attrs.get("optional", [])]
     keep = out.loc[:, out.loc[req].notna().all()]
     for col in out.columns:
@@ -443,10 +670,181 @@ def clean(out):
     return res
 
 
+REORG_FORMS = ("8-K12B", "8-K12B/A", "8-K12G3", "8-K12G3/A")      # a new holding company takes over the listing
+_NAME_FILLER = {"holdings", "holding", "holdco", "corp", "corporation", "inc", "incorporated", "co", "company", "group",
+                "plc", "ltd", "limited", "new", "the", "sa", "nv", "ag", "llc"}
+
+
+def _name_core(name):
+    """'ExxonMobil Holdings Corp' and 'EXXON MOBIL CORP' -> ['exxon', 'mobil']."""
+    words = re.findall(r"[a-z0-9]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name or "").lower())
+    return [w for w in words if w not in _NAME_FILLER]
+
+
+def _fact_keys(facts):
+    return {(t, p.get("start"), p["end"], p["val"]) for ns, tags in facts.get("facts", {}).items() if ns != "dei"
+            for t, v in tags.items() for pts in v.get("units", {}).values() for p in pts}
+
+
+def predecessor(cik, facts):
+    """The company a new holding company replaced (Exxon Mobil -> ExxonMobil Holdings, 2026): its filings hold the
+    history. Found by name and confirmed by shared figures (the successor's filings repeat the prior-year numbers),
+    or, before the successor's first report, by an exact name match that still files statements."""
+    try:
+        sub = _get(SUBMISSIONS_URL.format(cik=cik), f"sub_{cik}.json") or {}
+        if not any(f in REORG_FORMS for f in sub.get("filings", {}).get("recent", {}).get("form", [])):
+            return None
+        core = _name_core(sub.get("name", ""))
+        if not core:
+            return None
+        hits = (_get(NAME_SEARCH_URL.format(q=urllib.parse.quote(" ".join(core))), f"name_{'_'.join(core)}.json")
+                or {}).get("hits", {}).get("hits", [])
+    except SecUnavailable:
+        return None
+    mine = _fact_keys(facts or {})
+    year_ago = str(date.today() - timedelta(days=500))
+    for h in hits[:8]:
+        c = int(h["_id"])
+        if c == cik or _name_core(h.get("_source", {}).get("entity", "")) != core:
+            continue
+        try:
+            f = _get(FACTS_URL.format(cik=c), f"facts_{c}.json")
+        except SecUnavailable:
+            return None
+        if not f:
+            continue
+        files_now = any(p.get("filed", "") >= year_ago for t in FLOW["Revenue"] for p in _points(f, t, "USD"))
+        if len(mine & _fact_keys(f)) >= 20 or (files_now and len(mine) < 200):
+            return c, f
+    return None
+
+
+def merge_facts(old, new, old_cik):
+    """Predecessor facts + successor facts; for the same period the later filing wins (_latest)."""
+    out = {"facts": {}}
+    for src, tag_cik in ((old, old_cik), (new, None)):
+        for ns, tags in src.get("facts", {}).items():
+            for t, v in tags.items():
+                node = out["facts"].setdefault(ns, {}).setdefault(t, {"units": {}})
+                for u, pts in v.get("units", {}).items():
+                    node["units"].setdefault(u, []).extend({**p, "cik": tag_cik} if tag_cik else p for p in pts)
+    return out
+
+
+# ------------------------------------------------------------------ filings the SEC's company-facts feed has not added yet
+_NS = (("fasb.org/us-gaap", "us-gaap"), ("xbrl.sec.gov/dei", "dei"), ("xbrl.ifrs.org", "ifrs-full"))
+
+
+def _raw(url):
+    req = urllib.request.Request(url, headers={"User-Agent": _ua(), "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        raw = r.read()
+        return gzip.decompress(raw) if r.headers.get("Content-Encoding") == "gzip" else raw
+
+
+def parse_instance(xml_bytes, form, filed, accn):
+    """XBRL instance -> {ns: {tag: {unit: [fact]}}} in the company-facts shape. Only facts without dimensions
+    (the consolidated figures), numeric ones only."""
+    import io
+    import xml.etree.ElementTree as ET
+    ctx, units, facts = {}, {}, []
+    for _, el in ET.iterparse(io.BytesIO(xml_bytes), events=("end",)):
+        tag = el.tag.split("}")[-1]
+        if tag == "context":
+            per = next((c for c in el if c.tag.endswith("period")), None)
+            dims = any(c.tag.endswith("segment") or c.tag.endswith("scenario") for e in el for c in [e] + list(e))
+            if per is not None and not dims:
+                d = {c.tag.split("}")[-1]: (c.text or "").strip()[:10] for c in per}
+                ctx[el.get("id")] = (d.get("startDate"), d.get("endDate") or d.get("instant"))
+            el.clear()
+        elif tag == "unit":
+            ms = [(m.text or "").split(":")[-1] for m in el.iter() if m.tag.endswith("measure")]
+            units[el.get("id")] = "/".join(ms[:1] + ms[1:2]) if len(ms) > 1 else (ms[0] if ms else "")
+            el.clear()
+        elif el.get("contextRef") and el.get("unitRef") and el.text:
+            uri = el.tag[1:].split("}")[0] if el.tag.startswith("{") else ""
+            ns = next((n for key, n in _NS if key in uri), None)
+            if ns:
+                facts.append((ns, tag, el.get("contextRef"), el.get("unitRef"), el.text.strip()))
+            el.clear()
+    out = {}
+    for ns, tag, c, u, txt in facts:
+        if c not in ctx:
+            continue
+        try:
+            val = float(txt)
+        except ValueError:
+            continue
+        start, end = ctx[c]
+        f = {"end": end, "val": val, "form": form, "filed": filed, "accn": accn}
+        if start:
+            f["start"] = start
+        out.setdefault(ns, {}).setdefault(tag, {}).setdefault(units.get(u, u), []).append(f)
+    return out
+
+
+def add_unprocessed(facts, cik):
+    """10-Qs / 10-Ks that EDGAR lists but company facts does not hold yet (Prologis and NextEra: Q2 and Q3 2026
+    missing in December 2026): read their XBRL instance directly and add the facts. Returns how many were added."""
+    try:
+        sub = _get(SUBMISSIONS_URL.format(cik=cik), f"sub_{cik}.json") or {}
+    except SecUnavailable:
+        return 0
+    r = sub.get("filings", {}).get("recent", {})
+    have = max((p.get("filed", "") for n, ns in facts.get("facts", {}).items() if n in ("us-gaap", "ifrs-full")
+                for v in ns.values() for pts in v.get("units", {}).values() for p in pts), default="")   # not 'ffd' (fees)
+    todo = [(f, d, a, doc) for f, d, a, doc in zip(r.get("form", []), r.get("filingDate", []), r.get("accessionNumber", []),
+                                                 r.get("primaryDocument", []))
+            if f in ("10-Q", "10-K") and d > have][:4]
+    added = 0
+    for form, filed, accn, doc in todo:
+        cache = os.path.join(CACHE_DIR, f"xbrl_{accn}.json")
+        try:
+            with open(cache, encoding="utf-8") as fh:
+                parsed = json.load(fh)
+        except (OSError, ValueError):
+            base = f"https://www.sec.gov/Archives/edgar/data/{cik}/{accn.replace('-', '')}/"
+            try:
+                xml = _raw(base + doc.rsplit(".", 1)[0] + "_htm.xml")
+            except Exception:
+                try:
+                    items = json.loads(_raw(base + "index.json"))["directory"]["item"]
+                    name = next(i["name"] for i in items if i["name"].endswith(".xml") and i["name"] != "FilingSummary.xml")
+                    xml = _raw(base + name)
+                except Exception:
+                    continue
+            parsed = parse_instance(xml, form, filed, accn)
+            try:
+                os.makedirs(CACHE_DIR, exist_ok=True)
+                with open(cache, "w", encoding="utf-8") as fh:
+                    json.dump(parsed, fh)
+            except OSError:
+                pass
+        for ns, tags in parsed.items():
+            for t, us in tags.items():
+                node = facts.setdefault("facts", {}).setdefault(ns, {}).setdefault(t, {"units": {}})
+                for u, pts in us.items():
+                    node["units"].setdefault(u, []).extend(pts)
+        added += 1
+    return added
+
+
 def from_sec(ticker, quarterly=False):
     """None if the ticker is not an SEC filer; SecUnavailable if the SEC cannot be asked."""
     cik, _ = lookup_cik(ticker)
     if not cik:
         return None
     facts = _get(FACTS_URL.format(cik=cik), f"facts_{cik}.json")
-    return from_facts(facts, cik, quarterly) if facts else None
+    prev = predecessor(cik, facts)
+    if prev:
+        facts = merge_facts(prev[1], facts or {}, prev[0])
+    late = add_unprocessed(facts, cik) if facts else 0
+    out = from_facts(facts, cik, quarterly) if facts else None
+    if out is not None:
+        extra = []
+        if prev:
+            extra.append(f"Includes the filings of the company before its holding-company reorganisation (SEC CIK {prev[0]})")
+        if late:
+            extra.append(f"{late} recent filing(s) read straight from their XBRL: the SEC's company-facts data had not added them yet")
+        out.attrs["notes"] = list(out.attrs.get("notes", [])) + extra
+    return out

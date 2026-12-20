@@ -25,6 +25,7 @@ import engine as E                         # noqa: E402
 import yf_loader                           # noqa: E402
 import sec_loader                          # noqa: E402
 import bank as B                           # noqa: E402
+import metrics as MX                       # noqa: E402
 import market_stats                        # noqa: E402
 import fpa as F                            # noqa: E402
 from excel_model import build_workbook     # noqa: E402
@@ -231,7 +232,7 @@ def _from_filings(t, quarterly):
                    "notes": [f"Yahoo Finance used: {why or 'not an SEC 10-Q/10-K filer'}"] + list(y.attrs.get("notes", []))}
         return y
     if df.attrs.get("kind") == "bank":      # bank lines have no Yahoo twin; optional blanks are shown as —
-        return sec_loader.clean(df)
+        return _fill_shares(sec_loader.clean(df), t, quarterly)
     if df.isna().any().any():
         try:
             y = yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)
@@ -246,13 +247,56 @@ def _from_filings(t, quarterly):
                         filled.setdefault(r, []).append(c)
             df.attrs["notes"] = list(df.attrs.get("notes", [])) + [
                 f"{r} not in the filing data for {', '.join(cs)}: taken from Yahoo Finance" for r, cs in filled.items()]
+        for r, why in df.attrs.get("soft_zero", {}).items():       # in neither source: the honest value is 0
+            blank = df.loc[r].isna()
+            if blank.all():                           # partly found: clean() fills the rest from the nearest period
+                df.attrs["notes"] = list(df.attrs["notes"]) + [f"{r} set to 0 for {', '.join(df.columns[blank])}: {why}"]
+                df.loc[r] = df.loc[r].fillna(0.0)
     out = sec_loader.clean(df)
-    if out.isna().any().any():          # still holes (e.g. a foreign 20-F filer): use Yahoo for the whole table
+    if out.drop(index=out.attrs.get("optional", []), errors="ignore").isna().any().any():   # still holes: Yahoo instead
         y = yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)
         y.attrs = {**y.attrs, "source": "Yahoo Finance", "filings": [],
                    "notes": ["Yahoo Finance used: the SEC filing data is incomplete for this company"] + list(y.attrs.get("notes", []))}
         return y
-    return out
+    return _fill_shares(out, t, quarterly)
+
+
+def _fill_shares(df, t, quarterly):
+    """Shares outstanding and diluted EPS that a company files under its own tags (Berkshire) are not in the SEC
+    feed: take Yahoo's for those periods, put on today's split basis by checking them against net income / diluted
+    shares, and drop any value that still disagrees (so nothing unchecked reaches the metrics)."""
+    ex = df.attrs.get("extras")
+    if not ex:
+        return df
+    need = [c for c in df.columns if c not in ex.get("Shares Outstanding", {}) or c not in ex.get("EPS Diluted", {})]
+    if not need:
+        return df
+    try:
+        y = yf_loader.from_yfinance(t, verbose=False, quarterly=quarterly)
+    except Exception:
+        return df
+    yx = y.attrs.get("extras", {})
+    ks = (1.0,) + tuple(float(k) for k in sec_loader.SPLITS) + tuple(1.0 / k for k in sec_loader.SPLITS)
+    took = {}
+    for c in need:
+        sh, ni = df.loc["Shares", c] if "Shares" in df.index else None, df.loc["Net Income", c]
+        if c not in ex.setdefault("Shares Outstanding", {}) and c in yx.get("Shares Outstanding", {}) and sh:
+            v = yx["Shares Outstanding"][c]
+            k = min(ks, key=lambda k: abs(v * k / sh - 1))
+            if abs(v * k / sh - 1) < 0.10:            # within 10 % of the year's diluted average share count
+                ex["Shares Outstanding"][c] = v * k
+                took.setdefault("Shares outstanding", []).append(c)
+        if c not in ex.setdefault("EPS Diluted", {}) and c in yx.get("EPS Diluted", {}) and sh and ni:
+            v, implied = yx["EPS Diluted"][c], ni / sh
+            k = min(ks, key=lambda k: abs(v / k - implied))
+            if abs(v / k / implied - 1) < 0.05:
+                ex["EPS Diluted"][c] = v / k
+                took.setdefault("Diluted EPS", []).append(c)
+    if took:
+        df.attrs["notes"] = list(df.attrs.get("notes", [])) + [
+            f"{r} for {', '.join(cs)}: from Yahoo Finance (filed under the company's own tags), checked against "
+            f"net income / diluted shares" for r, cs in took.items()]
+    return df
 
 
 def _statements(source, ticker, file_bytes, filename, quarterly=False):
@@ -267,6 +311,16 @@ def _statements(source, ticker, file_bytes, filename, quarterly=False):
         return raw, os.path.splitext(filename)[0], False
     troubled = source == "troubled"
     return E.sample_statements(troubled), ("Troubled" if troubled else "Healthy") + " sample (synthetic)", True
+
+
+def _filed_eps(df):
+    return (df.attrs.get("extras") or {}).get("EPS Diluted", {}) or {}
+
+
+def _eps_sum(qdf, cols):
+    """Quarters' diluted EPS as filed, added up; net income / shares only where a quarter has none."""
+    f = _filed_eps(qdf)
+    return float(sum(f[c] if c in f else float(qdf.loc["Net Income", c]) / float(qdf.loc["Shares", c]) for c in cols))
 
 
 def _fy_estimate(t, df):
@@ -303,8 +357,8 @@ def _fy_estimate(t, df):
                "ytd_revenue": ytd, "ytd_op": sm("Operating Income", done), "ytd_fcf": sm("Operating Cash Flow", done) - sm("Capex", done),
                "prev_revenue": sm("Revenue", prev) if prev else None, "prev_op": sm("Operating Income", prev) if prev else None,
                "prev_fcf": sm("Operating Cash Flow", prev) - sm("Capex", prev) if prev else None,
-               "ytd_eps": float((qdf.loc["Net Income", done] / qdf.loc["Shares", done]).sum()),
-               "prev_eps": float((qdf.loc["Net Income", prev] / qdf.loc["Shares", prev]).sum()) if prev else None,
+               "ytd_eps": _eps_sum(qdf, done), "prev_eps": _eps_sum(qdf, prev) if prev else None,
+               "eps_filed": all(c in _filed_eps(qdf) for c in list(done) + list(prev or [])),
                "one_off": bool(sm("Net Income", done) > 1.2 * sm("Operating Income", done)
                                or (prev and sm("Net Income", prev) > 1.2 * sm("Operating Income", prev))),
                "last_q": L, "last_q_ya": ya(L) if ya(L) in qdf.columns else None,
@@ -340,10 +394,17 @@ def _analyse(source, ticker, fb, filename, period):
     growth both vs the same quarter a year earlier (YoY) and vs the previous quarter (QoQ)."""
     q = period == "quarter" and source == "ticker"
     df, name, synthetic = _statements(source, ticker, fb, filename, quarterly=q)
+    if q and df.shape[1] > 8:                # 12 quarters are read for the TTM metrics; the page shows the last 8
+        keep = list(df.columns[-8:])
+        df = df.loc[:, keep]
+        df.attrs = {**df.attrs, "filings": [f for f in df.attrs.get("filings", []) if f["period"] in keep]}
     notes = list(getattr(df, "attrs", {}).get("notes", []))
     meta = {"data_source": df.attrs.get("source", "") if source == "ticker" else "",
             "filings": df.attrs.get("filings", []) if source == "ticker" else [],
-            "investments": df.attrs.get("investments", {}) if source == "ticker" else {}}
+            "investments": df.attrs.get("investments", {}) if source == "ticker" else {},
+            # diluted EPS as filed (split-adjusted); the cards fall back to net income / shares only without it
+            "eps": {c: v for c, v in ((df.attrs.get("extras") or {}).get("EPS Diluted", {}) or {}).items()
+                    if c in df.columns} if source == "ticker" else {}}
     is_bank = df.attrs.get("kind") == "bank"
     M = B if is_bank else E                  # banks: their own ratios, flags and narrative (bank.py)
     meta["kind"] = "bank" if is_bank else "company"
@@ -390,7 +451,7 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
     s = res["statements"]
     return {"name": name, "synthetic": synthetic, "years": list(s.columns),
             "period": "quarter" if qoq is not None else "annual", "data_notes": res.get("data_notes", []),
-            "source": res.get("data_source", ""), "filings": res.get("filings", []), "investments": res.get("investments", {}), "estimate": res.get("estimate"), "qoq": frame(qoq) if qoq is not None else None,
+            "source": res.get("data_source", ""), "filings": res.get("filings", []), "investments": res.get("investments", {}), "eps": res.get("eps", {}), "estimate": res.get("estimate"), "qoq": frame(qoq) if qoq is not None else None,
             "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
@@ -398,6 +459,64 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
             "flags": res["flags"], "narrative": res["narrative"], "rules": B.RULES if res.get("kind") == "bank" else E.RULES,
             "balance": E.check_balance(s), "required": B.REQUIRED if res.get("kind") == "bank" else E.REQUIRED,
             "kind": res.get("kind", "company")}
+
+
+def _prices(t, start):
+    """Daily prices since the first fiscal year (Yahoo: Close is split-adjusted, like the engine's share counts),
+    SPY for beta and relative strength, and Yahoo's market cap (all share classes)."""
+    from yf_setup import yf
+    Y = yf()
+    tk = Y.Ticker(t)
+    hist = _retry(lambda: tk.history(start=start, auto_adjust=False))
+    bench = cached(("spy",), lambda: _retry(lambda: Y.Ticker("SPY").history(period="3y", auto_adjust=False)))
+    try:
+        mc, quote = float(tk.fast_info["marketCap"]), tk.fast_info["currency"]
+    except Exception:
+        mc, quote = None, None
+    return (hist if hist is not None and len(hist) else None), bench, mc, quote, tk
+
+
+def _metrics(t):
+    annual, _, _ = _statements("ticker", t, None, "", quarterly=False)
+    try:
+        quarterly, _, _ = _statements("ticker", t, None, "", quarterly=True)
+    except Exception:
+        quarterly = None
+    ends = annual.attrs.get("ends", {})
+    start = (pd.Timestamp(min(ends.values())) - pd.Timedelta(days=10)).strftime("%Y-%m-%d") if ends else "2019-01-01"
+    try:
+        hist, bench, mc, quote, tk = _prices(t, start)
+    except Exception:
+        hist, bench, mc, quote, tk = None, None, None, None, None
+    fin = annual.attrs.get("currency")
+    if not fin and tk is not None:                # Yahoo-loaded statements: ask Yahoo which currency they are in
+        try:
+            fin = tk.info.get("financialCurrency")
+        except Exception:
+            fin = None
+    fx = None
+    if quote and fin and quote != fin:            # e.g. a USD-quoted ADR with TWD statements: convert the price side
+        from yf_setup import yf
+        fx = _retry(lambda: yf().Ticker(f"{quote}{fin}=X").history(start=start, auto_adjust=False))
+        if fx is None or not len(fx):
+            hist, mc = None, None                 # no rate: no valuation rather than a wrong one
+    # Yahoo's market cap is kept even when price x reported shares differs (Berkshire reports Class A-equivalent
+    # shares, ~1,500 B shares each): past caps are scaled from it, so share classes and ADR ratios cancel out
+    out = MX.analyse(annual, quarterly, hist, bench, mc, fx)
+    out["currency"] = fin or "USD"
+    out["quote_currency"] = quote
+    out["price_date"] = str(hist.index[-1].date()) if hist is not None else None
+    out["kind"] = annual.attrs.get("kind", "company")
+    return out
+
+
+@app.get("/api/statements/metrics")
+def statements_metrics(ticker: str = "GOOGL"):
+    t = ticker.strip().upper()
+    try:
+        return JSONResponse(cached(("metrics", t), lambda: _metrics(t)))
+    except Exception as e:
+        raise HTTPException(422, f"Metrics stopped: {e}")
 
 
 @app.post("/api/statements/excel")

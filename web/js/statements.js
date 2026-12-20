@@ -1,7 +1,7 @@
 /* Project 02 — Statement Analysis Engine */
 (function () {
   const { F, C } = Charts;
-  const S = { source: "ticker", ticker: "GOOGL", period: "annual", cmp: "yoy", file: null, tab: "ratios" };
+  const S = { source: "ticker", ticker: "GOOGL", period: "annual", cmp: "yoy", tab: "ratios", mgroup: "all", mq: "", mcache: {} };
   let last = null;
   const RLIB = { "Gross margin": "profitability-ratios", "Operating margin": "profitability-ratios", "Net margin": "profitability-ratios", ROE: "profitability-ratios",
     ROA: "profitability-ratios", "Current ratio": "liquidity-ratios", "Debt/Equity": "leverage-ratios", "Interest coverage": "leverage-ratios",
@@ -17,51 +17,44 @@
     root.innerHTML = `
       <section class="blk"><div class="panel glow">
         <div style="display:flex;gap:14px;align-items:end;flex-wrap:wrap">
-          <div class="field"><label>Data source</label><div id="src"></div></div>
           <div id="srcIn" style="display:flex;gap:10px;align-items:end;flex:1;min-width:280px"></div>
           <button class="btn primary" id="go">Analyse ↗</button>
         </div></div></section>
       <div id="st"></div>${UI.disclaimer}`;
-    UI.seg(UI.$("#src"), [["ticker", "Ticker"], ["upload", "Upload file"], ["healthy", "Healthy sample"], ["troubled", "Troubled sample"]], S.source, v => { S.source = v; srcInputs(); if (v === "healthy" || v === "troubled") run(); });
     UI.$("#go").onclick = run;
     srcInputs(); run();
   }
 
   function srcInputs() {
     const el = UI.$("#srcIn");
-    if (S.source === "ticker") {
+    {
       el.innerHTML = `<div class="field" style="width:180px"><label>Ticker</label><input class="input mono" id="stk" value="${S.ticker}"></div>
         <div class="field"><label>Period</label><div id="per"></div></div>
         <span class="note" style="padding-bottom:12px">${S.period === "quarter"
           ? "The last 8 quarters from the company's 10-Q / 10-K filings (SEC), so each recent quarter can be compared with the same quarter a year earlier"
-          : "The last 5 years from the company's 10-K filings (SEC)"} · non-US companies: Yahoo Finance</span>`;
+          : "The last 6 years from the company's 10-K filings (SEC)"} · non-US companies: Yahoo Finance</span>`;
       UI.$("#stk").addEventListener("keydown", e => e.key === "Enter" && run());
       UI.seg(UI.$("#per"), [["annual", "Annual"], ["quarter", "Quarterly"]], S.period, v => { S.period = v; srcInputs(); run(); });
-    } else if (S.source === "upload") {
-      el.innerHTML = `<label class="dropzone" id="dz" style="flex:1">${S.file ? "📄 " + S.file.name : "Drop a CSV or Excel file here, or click to choose"}
-        <input type="file" accept=".csv,.xlsx,.xls" hidden id="fin"></label>
-        <a class="btn ghost" href="/api/statements/template">Template (.csv)</a>`;
-      const dz = UI.$("#dz"), fin = UI.$("#fin");
-      fin.onchange = () => { S.file = fin.files[0]; srcInputs(); };
-      dz.ondragover = e => { e.preventDefault(); dz.classList.add("drag"); };
-      dz.ondragleave = () => dz.classList.remove("drag");
-      dz.ondrop = e => { e.preventDefault(); S.file = e.dataTransfer.files[0]; srcInputs(); run(); };
-    } else el.innerHTML = `<span class="note" style="padding-bottom:12px">Invented five-year company — ${S.source === "healthy" ? "steady and clean" : "growing, but with problems hidden in the details"}. Synthetic, never quote as real.</span>`;
+    }
   }
 
   function form() {
-    const fd = new FormData(); fd.append("source", S.source);
-    if (S.source === "ticker") { S.ticker = (UI.$("#stk")?.value || S.ticker).trim().toUpperCase(); fd.append("ticker", S.ticker); fd.append("period", S.period); }
-    if (S.source === "upload" && S.file) fd.append("file", S.file);
+    const fd = new FormData(); fd.append("source", "ticker");
+    S.ticker = (UI.$("#stk")?.value || S.ticker).trim().toUpperCase(); fd.append("ticker", S.ticker); fd.append("period", S.period);
     return fd;
   }
 
   async function run() {
     const out = UI.$("#st");
-    if (S.source === "upload" && !S.file) { out.innerHTML = `<div class="note" style="margin-top:20px">Choose a file first. Rows needed: download the template to see the 20 line items.</div>`; return; }
-    out.innerHTML = UI.loading(S.source === "ticker" ? `Reading ${UI.$("#stk")?.value || S.ticker}'s statements` : "Running the engine");
-    try { last = await UI.api("/api/statements", { method: "POST", body: form() }); paint(out, last); }
-    catch (e) { out.innerHTML = UI.err(e); }
+    out.innerHTML = UI.loading(`Reading ${UI.$("#stk")?.value || S.ticker}'s statements`);
+    const fd = form(), t = S.ticker;
+    const mp = S.mcache[t] ? Promise.resolve(S.mcache[t]) : UI.api(`/api/statements/metrics?ticker=${encodeURIComponent(t)}`);
+    mp.then(m => { S.mcache[t] = m; }).catch(() => {});
+    try { last = await UI.api("/api/statements", { method: "POST", body: fd }); paint(out, last); }
+    catch (e) { out.innerHTML = UI.err(e); return; }
+    const box = UI.$("#allm");
+    box.innerHTML = UI.loading("Computing every rule-book metric");
+    mp.then(m => { if (S.ticker === t) metricsPaint(box, m); }).catch(e => { box.innerHTML = UI.err(e); });
   }
 
   function paint(out, d) {
@@ -89,10 +82,13 @@
           const est = !Q && d.estimate;                // annual: the year in progress, actual quarters + analyst consensus
           const om = y => s("Operating Income", y) / s("Revenue", y);
           const fcf = y => s("Operating Cash Flow", y) - s("Capex", y);
-          const eps = y => s("Net Income", y) / s("Shares", y);
+          const filed = y => d.eps && d.eps[y] != null;
+          const eps = y => filed(y) ? d.eps[y] : s("Net Income", y) / s("Shares", y);
+          const EB = Q && YA ? YA : B;               // quarterly EPS: vs the same quarter a year earlier (seasons)
           const g = B ? s("Revenue", L) / s("Revenue", B) - 1 : null;
           const dm = B ? (om(L) - om(B)) * 100 : null;
-          const eg = B && eps(B) > 0 ? eps(L) / eps(B) - 1 : null;
+          const eg = EB && eps(EB) > 0 ? eps(L) / eps(EB) - 1 : null;
+          const epsHow = [L, EB].every(y => !y || filed(y)) ? " · diluted EPS as filed" : " · ≈ net income ÷ shares (EPS not in the filing data)";
           const inv = (d.investments || {})[L] || 0;  // marketable securities count as cash here
           const nc = s("Cash", L) + inv - s("Total Debt", L);
           const vs = B ? `${L} vs ${B}` : "needs an earlier period";
@@ -130,11 +126,11 @@
               `analyst consensus $${F.n(est.eps, 2)} a share vs $${F.n(est.eps_year_ago, 2)} in ${L} (${est.eps_analysts} analysts)` + (est.one_off ? " · this year includes one-off gains (net income far above operating profit)" : ""), est.eps_growth < 0 ? "warn" : est.eps_growth > 0.1 ? "ok" : ""));
           else if (est && est.prev_eps > 0)
             tiles.push(UI.tile(UI.lib("p-e-ev-ebitda", `EPS growth · ${est.year} so far`), F.spct(est.ytd_eps / est.prev_eps - 1, 1),
-              `≈ $${F.n(est.ytd_eps, 2)} a share in ${rng(est.quarters)} vs $${F.n(est.prev_eps, 2)}` +
-              (est.one_off ? " · net income was far above operating profit: one-off gains, e.g. on investments" : " · net income ÷ shares"),
+              `${est.eps_filed ? "" : "≈ "}$${F.n(est.ytd_eps, 2)} a share in ${rng(est.quarters)} vs $${F.n(est.prev_eps, 2)}` +
+              (est.one_off ? " · net income was far above operating profit: one-off gains, e.g. on investments" : est.eps_filed ? " · diluted EPS as filed" : " · ≈ net income ÷ shares"),
               est.ytd_eps < est.prev_eps ? "warn" : ""));
           else
-            tiles.push(UI.tile(UI.lib("p-e-ev-ebitda", "EPS growth"), eg == null ? "—" : F.spct(eg, 1), `≈ $${F.n(eps(L), 2)} a share vs $${B ? F.n(eps(B), 2) : "—"}` + ([L, B].filter(y => y && s("Net Income", y) > 1.2 * s("Operating Income", y)).map(y => ` · ${y} net income was far above operating profit: one-off gains, e.g. on investments`)[0] || " · net income ÷ shares"), eg < 0 ? "warn" : eg > 0.1 ? "ok" : ""));
+            tiles.push(UI.tile(UI.lib("p-e-ev-ebitda", "EPS growth"), eg == null ? "—" : F.spct(eg, 1), `$${F.n(eps(L), 2)} a share in ${L} vs $${EB ? F.n(eps(EB), 2) : "—"}${EB ? " in " + EB : ""}` + ([L, EB].filter(y => y && s("Net Income", y) > 1.2 * s("Operating Income", y)).map(y => ` · ${y} net income was far above operating profit: one-off gains, e.g. on investments`)[0] || epsHow), eg < 0 ? "warn" : eg > 0.1 ? "ok" : ""));
           // 5 · return on equity
           tiles.push(UI.tile(UI.lib("profitability-ratios", "Return on equity"), F.pct(r("ROE"), 1), "net income ÷ equity" + (Q ? " · annualised" : ` · ${L}`), r("ROE") >= 0.15 ? "ok" : r("ROE") < 0.05 ? "warn" : ""));
           // 6 · net cash: the latest balance sheet
@@ -171,6 +167,7 @@
           <tr><td class="note">years</td><td class="note">${P}</td><td class="note">${L}</td></tr></table>
           <p class="note">ROE = net margin × asset turnover × equity multiplier.</p></div>
       </section>
+      <section class="blk fade-in" id="allm"></section>
       <section class="blk fade-in">
         <div class="blk-h"><div id="tabs"></div><span class="right"><button class="btn primary" id="xl">Excel report ↓</button></span></div>
         <div class="panel scroll-x" id="tabbody"></div>
@@ -220,6 +217,73 @@
       el.innerHTML = `<table class="tbl"><tr><th>Rule</th><th style="text-align:left">Fires when</th></tr>${d.rules.map(([n, w]) => `<tr><td>${n}</td><td style="text-align:left;font-family:var(--sans)">${w}</td></tr>`).join("")}</table>
         <p class="note">Rules are heuristics, not verdicts — a flag tells you which note in the annual report to read next.</p>`;
     }
+  }
+
+  // ------------------------------------------------------------ every rule-book metric (FY columns + TTM)
+  const SIGNED = ["net_share_issuance", "asset_growth", "buyback_yield", "shareholder_yield", "max_drawdown", "momentum_12_1",
+    "rel_strength", "pe_vs_5y"];
+  let MCUR = "USD";                                  // reporting currency of the company on screen
+  function pxNote(m) {
+  const k = m.share_ratio, out = [];
+  if (k && k > 1) out.push(` The statements count shares of a class worth ${k.toLocaleString()} quoted shares (e.g. Berkshire Class A = 1,500 B), so the price is scaled by ${k.toLocaleString()}.`);
+  if (k && k < 1) out.push(` One quoted share (ADR) = ${Math.round(1 / k)} shares in the statements, so the price is divided by ${Math.round(1 / k)}.`);
+  const moved = Object.entries(m.price_dates || {}).filter(([c, d]) => d && m.ends && m.ends[c] && d !== m.ends[c]);
+  if (moved.length) out.push(` No period-end share count is filed for ${moved.map(([c]) => c).join(", ")}: the cover-page count is used with the close on its date (${moved.map(([c, d]) => d).join(", ")}).`);
+  if (!k) out.push(" Price-based metrics are left out: today's market cap does not match the price × filed share count by a whole share-class or ADR ratio.");
+  return out.join("");
+}
+
+function fmtM(row, v, group) {
+    if (v == null) return "—";
+    if (typeof v === "boolean") return v ? "yes" : "no";
+    if (typeof v !== "number") return String(v);
+    const u = row.unit;
+    if (u === "%") return group === "growth" || SIGNED.includes(row.id) ? F.spct(v, 1) : F.pct(v, 1);
+    if (u === "pts") return (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + " pts";
+    if (u === "x") return Math.abs(v) >= 100 ? F.n(v, 0) + "x" : F.x(v, Math.abs(v) >= 10 ? 1 : 2);
+    if (u === "days") return F.n(v, 0) + "d";
+    if (u === "months") return F.n(v, 1) + " mo";
+    if (u === "$") { const cur = MCUR === "USD" ? "$" : MCUR + " "; return Math.abs(v) >= 1e5 ? F.big(v, cur) : (v < 0 ? "−" : "") + cur + F.n(Math.abs(v), 2); }
+    if (u === "prob") return F.pct(v, v < 0.01 ? 2 : 1);
+    if (/^0-\d+$/.test(u)) return F.n(v, 0);
+    return F.n(v, 2);
+  }
+  function trendM(row) {
+    const nums = row.values.map((v, i) => [v, i]).filter(([v]) => typeof v === "number");
+    if (nums.length < 2 || row.better === "context" || row.better === "range") return "";
+    const [b] = nums[nums.length - 1], [a] = nums[nums.length - 2];
+    if (Math.abs(b - a) < 1e-9 * Math.max(1, Math.abs(a))) return "—";
+    const up = b > a, good = row.better === "higher" ? up : !up;
+    return `<span class="${good ? "up" : "down"}">${up ? "▲" : "▼"}</span>`;
+  }
+  const esc = t => String(t || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function metricsPaint(box, m) {
+    const cols = m.columns, L = cols[cols.length - 1];
+    MCUR = m.currency || "USD";
+    box.innerHTML = `<div class="blk-h"><h2>All metrics</h2>
+        <span class="sub mono">${m.counts.shown} of ${m.counts.total} rule-book metrics · ${cols[0]} – ${L}${m.price_date ? ` · prices ${m.price_date}` : ""}</span>
+        <span class="right"><input class="input" id="mq" placeholder="Search a metric" value="${esc(S.mq)}" style="width:200px"></span></div>
+      <div id="mgrp" style="margin-bottom:14px"></div><div id="mbody"></div>
+      <p class="note">Each fiscal year comes from the 10-K. ${L.startsWith("TTM") ? `${L} = the last four quarters (10-Q / 10-K), balance sheet at the latest quarter end. ` : ""}Valuation columns use the closing price on each period end (the latest: today's close); market cap = that price × shares outstanding on the same date (today: Yahoo, all share classes); P/E = price ÷ diluted EPS as filed (TTM: the last four quarters added up; where no EPS is in the data: market cap ÷ net income).${pxNote(m)}${MCUR !== "USD" ? ` Amounts in ${MCUR}, the currency of the statements (the share price is converted at that day's exchange rate).` : ""} ▲▼ = latest vs the period before, green when that is better. Hover a name for its formula.</p>`;
+    UI.seg(UI.$("#mgrp", box), [["all", "All"], ...m.groups.map(g => [g.id, g.name])], S.mgroup, v => { S.mgroup = v; body(); });
+    UI.$("#mq", box).addEventListener("input", UI.debounce(e => { S.mq = e.target.value; body(); }, 150));
+    function body() {
+      const q = S.mq.trim().toLowerCase();
+      const hit = r => !q || r.name.toLowerCase().includes(q) || r.id.includes(q) || (r.formula || "").toLowerCase().includes(q);
+      const groups = m.groups.filter(g => S.mgroup === "all" || g.id === S.mgroup).map(g => ({ ...g, rows: g.rows.filter(hit) })).filter(g => g.rows.length);
+      const miss = m.missing.filter(r => !q || r.name.toLowerCase().includes(q) || r.id.includes(q));
+      const byWhy = {};
+      miss.forEach(r => (byWhy[r.reason] = byWhy[r.reason] || []).push(r.name));
+      UI.$("#mbody", box).innerHTML = groups.map(g => `<details class="fold panel scroll-x" open style="margin-bottom:12px">
+          <summary><h3 style="margin:0">${g.name} <span class="note">${g.rows.length}</span></h3></summary>
+          <table class="tbl" style="margin-top:10px"><tr><th>Metric</th>${cols.map(c => `<th>${c}</th>`).join("")}<th>Trend</th></tr>
+          ${g.rows.map(r => `<tr><td title="${esc(r.formula)}${r.why ? "\n\n" + esc(r.why) : ""}">${r.name}</td>
+            ${r.values.map(v => `<td>${fmtM(r, v, g.id)}</td>`).join("")}<td>${trendM(r)}</td></tr>`).join("")}</table></details>`).join("")
+        + (miss.length && S.mgroup === "all" ? `<details class="fold panel"><summary><h3 style="margin:0">Not shown yet <span class="note">${miss.length}</span></h3></summary>
+          ${Object.entries(byWhy).map(([why, names]) => `<p class="note" style="margin-top:12px"><b style="color:var(--muted)">${esc(why)}:</b> ${names.map(esc).join(" · ")}</p>`).join("")}</details>` : "")
+        + (!groups.length && !miss.length ? `<p class="note">No metric matches “${esc(S.mq)}”.</p>` : "");
+    }
+    body();
   }
 
   window.Projects.statements = { render };

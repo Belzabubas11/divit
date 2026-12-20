@@ -12,17 +12,19 @@ REQUIRED = ["Revenue", "COGS", "Operating Income", "Interest Expense", "Net Inco
 # ---------- 1. Load + validate ----------------------------------------------
 def validate(df):
     """Missing rows and blank cells both stop the engine (blanks silently disable rules)."""
+    optional = list(getattr(df, "attrs", {}).get("optional", []))   # lines the company does not report (insurers, REITs)
     df = df.copy()
     df.index = df.index.astype(str).str.strip()
     missing = [r for r in REQUIRED if r not in df.index]
     if missing:
         raise ValueError(f"Missing line items: {missing}")
     df = df.loc[REQUIRED].apply(pd.to_numeric, errors="coerce").astype(float)
-    blanks = [f"{r} {c}" for r in df.index for c in df.columns if pd.isna(df.loc[r, c])]
+    blanks = [f"{r} {c}" for r in df.index for c in df.columns if pd.isna(df.loc[r, c]) and r not in optional]
     if blanks:
         raise ValueError(f"Blank or non-numeric cells (fill them from the annual report): {blanks[:10]}")
     if df.shape[1] < 2:
         raise ValueError("Need at least two fiscal years")
+    df.attrs["optional"] = optional
     return df
 
 

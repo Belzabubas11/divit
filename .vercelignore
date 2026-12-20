@@ -17,4 +17,6 @@ ui.py
 requirements-dev.txt
 
 # rule book research: kept in the repo, not served by the site
-rulebook/
+rulebook/*
+!rulebook/metrics.json
+!rulebook/rules.json

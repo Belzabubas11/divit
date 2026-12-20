@@ -4,7 +4,7 @@
     { key: "equity", num: "01", title: "Equity Research", rgb: "234,167,90",
       desc: "Type a ticker. Get a TradingView-style chart, a fair value (DCF, or book value and ROE for banks), its top 5 competitors and a one-page analyst note." },
     { key: "statements", num: "02", title: "Statement Analysis", rgb: "224,127,80",
-      desc: "Type a ticker. It reads the SEC filings: growth, margins, cash flow, 13 ratios and plain-English red flags, quarter by quarter or year by year." },
+      desc: "Type a ticker. It reads the SEC filings and prices: 120+ metrics (growth, margins, returns, debt, earnings quality, valuation, risk scores) for six years and the last 12 months, plus plain-English red flags." },
     { key: "fpa", num: "03", title: "FP&A Forecasting", rgb: "185,199,125",
       desc: "Plan next year's profit from a few business levers, test bad and good years, and catch where the budget misses." },
   ];
