@@ -1,0 +1,408 @@
+{
+ "meta": {
+  "universe": "499 current S&P 500 members (survivorship bias)",
+  "from": "2004-01-02",
+  "to": "2026-12-18",
+  "excess": "vs equal-weight average of all members, same day",
+  "source": "Yahoo Finance via yfinance, adjusted prices"
+ },
+ "results": {
+  "H01 new 52-week closing high": {
+   "5": {
+    "mean_excess_pct": -0.08,
+    "hit_rate_pct": 48.2,
+    "t_stat_by_date": -5.9,
+    "n_events": 83570,
+    "n_dates": 5012,
+    "first_half_pct": -0.24,
+    "second_half_pct": -0.11
+   },
+   "21": {
+    "mean_excess_pct": -0.17,
+    "hit_rate_pct": 47.7,
+    "t_stat_by_date": -5.71,
+    "n_events": 83451,
+    "n_dates": 5000,
+    "first_half_pct": -0.44,
+    "second_half_pct": -0.22
+   },
+   "63": {
+    "mean_excess_pct": -0.21,
+    "hit_rate_pct": 46.7,
+    "t_stat_by_date": -3.41,
+    "n_events": 82991,
+    "n_dates": 4959,
+    "first_half_pct": -0.5,
+    "second_half_pct": -0.17
+   }
+  },
+  "H02 new 52-week closing low": {
+   "5": {
+    "mean_excess_pct": 0.07,
+    "hit_rate_pct": 50.1,
+    "t_stat_by_date": 1.08,
+    "n_events": 18091,
+    "n_dates": 3059,
+    "first_half_pct": 0.14,
+    "second_half_pct": 0.04
+   },
+   "21": {
+    "mean_excess_pct": 0.56,
+    "hit_rate_pct": 51.1,
+    "t_stat_by_date": 2.26,
+    "n_events": 18050,
+    "n_dates": 3048,
+    "first_half_pct": 0.24,
+    "second_half_pct": 0.58
+   },
+   "63": {
+    "mean_excess_pct": 1.55,
+    "hit_rate_pct": 50.8,
+    "t_stat_by_date": 3.27,
+    "n_events": 17847,
+    "n_dates": 3010,
+    "first_half_pct": 1.03,
+    "second_half_pct": 0.94
+   }
+  },
+  "M02 golden cross (50 over 200)": {
+   "5": {
+    "mean_excess_pct": -0.02,
+    "hit_rate_pct": 49.3,
+    "t_stat_by_date": -0.6,
+    "n_events": 7117,
+    "n_dates": 3341,
+    "first_half_pct": -0.1,
+    "second_half_pct": 0.03
+   },
+   "21": {
+    "mean_excess_pct": -0.11,
+    "hit_rate_pct": 48.3,
+    "t_stat_by_date": -1.5,
+    "n_events": 7076,
+    "n_dates": 3326,
+    "first_half_pct": -0.18,
+    "second_half_pct": -0.16
+   },
+   "63": {
+    "mean_excess_pct": -0.42,
+    "hit_rate_pct": 46.1,
+    "t_stat_by_date": -2.56,
+    "n_events": 7027,
+    "n_dates": 3294,
+    "first_half_pct": -0.81,
+    "second_half_pct": -0.25
+   }
+  },
+  "M03 death cross (50 under 200)": {
+   "5": {
+    "mean_excess_pct": 0.02,
+    "hit_rate_pct": 49.4,
+    "t_stat_by_date": 1.37,
+    "n_events": 7231,
+    "n_dates": 3360,
+    "first_half_pct": -0.0,
+    "second_half_pct": 0.14
+   },
+   "21": {
+    "mean_excess_pct": -0.15,
+    "hit_rate_pct": 47.9,
+    "t_stat_by_date": -1.51,
+    "n_events": 7206,
+    "n_dates": 3347,
+    "first_half_pct": -0.2,
+    "second_half_pct": -0.13
+   },
+   "63": {
+    "mean_excess_pct": 0.2,
+    "hit_rate_pct": 48.1,
+    "t_stat_by_date": 1.09,
+    "n_events": 7085,
+    "n_dates": 3306,
+    "first_half_pct": 0.18,
+    "second_half_pct": 0.27
+   }
+  },
+  "M01 200-day bounce (touch within 1%, close above, after 20 days above)": {
+   "5": {
+    "mean_excess_pct": -0.11,
+    "hit_rate_pct": 47.4,
+    "t_stat_by_date": -2.4,
+    "n_events": 33731,
+    "n_dates": 4876,
+    "first_half_pct": -0.07,
+    "second_half_pct": -0.08
+   },
+   "21": {
+    "mean_excess_pct": -0.34,
+    "hit_rate_pct": 45.9,
+    "t_stat_by_date": -5.46,
+    "n_events": 33655,
+    "n_dates": 4862,
+    "first_half_pct": -0.32,
+    "second_half_pct": -0.35
+   },
+   "63": {
+    "mean_excess_pct": -0.49,
+    "hit_rate_pct": 46.1,
+    "t_stat_by_date": -5.19,
+    "n_events": 33424,
+    "n_dates": 4826,
+    "first_half_pct": -0.59,
+    "second_half_pct": -0.51
+   }
+  },
+  "V01 1-year volume record, up day": {
+   "5": {
+    "mean_excess_pct": -0.22,
+    "hit_rate_pct": 47.1,
+    "t_stat_by_date": -1.21,
+    "n_events": 4690,
+    "n_dates": 2409,
+    "first_half_pct": 0.02,
+    "second_half_pct": -0.26
+   },
+   "21": {
+    "mean_excess_pct": -0.2,
+    "hit_rate_pct": 46.2,
+    "t_stat_by_date": -0.55,
+    "n_events": 4686,
+    "n_dates": 2405,
+    "first_half_pct": 0.25,
+    "second_half_pct": -0.45
+   },
+   "63": {
+    "mean_excess_pct": 0.06,
+    "hit_rate_pct": 46.3,
+    "t_stat_by_date": -0.21,
+    "n_events": 4648,
+    "n_dates": 2386,
+    "first_half_pct": 0.04,
+    "second_half_pct": -0.18
+   }
+  },
+  "V01b 1-year volume record, down day": {
+   "5": {
+    "mean_excess_pct": 0.27,
+    "hit_rate_pct": 50.1,
+    "t_stat_by_date": 2.07,
+    "n_events": 6558,
+    "n_dates": 2925,
+    "first_half_pct": 0.35,
+    "second_half_pct": 0.1
+   },
+   "21": {
+    "mean_excess_pct": 0.01,
+    "hit_rate_pct": 48.6,
+    "t_stat_by_date": 0.16,
+    "n_events": 6540,
+    "n_dates": 2919,
+    "first_half_pct": -0.14,
+    "second_half_pct": 0.19
+   },
+   "63": {
+    "mean_excess_pct": 0.45,
+    "hit_rate_pct": 48.2,
+    "t_stat_by_date": 2.22,
+    "n_events": 6493,
+    "n_dates": 2893,
+    "first_half_pct": 0.37,
+    "second_half_pct": 0.79
+   }
+  },
+  "G01 gap up > 5% on > 2x volume": {
+   "5": {
+    "mean_excess_pct": 0.14,
+    "hit_rate_pct": 49.2,
+    "t_stat_by_date": 2.44,
+    "n_events": 5882,
+    "n_dates": 2747,
+    "first_half_pct": 0.16,
+    "second_half_pct": 0.4
+   },
+   "21": {
+    "mean_excess_pct": 0.76,
+    "hit_rate_pct": 48.1,
+    "t_stat_by_date": 3.89,
+    "n_events": 5866,
+    "n_dates": 2739,
+    "first_half_pct": 0.87,
+    "second_half_pct": 0.92
+   },
+   "63": {
+    "mean_excess_pct": 2.95,
+    "hit_rate_pct": 49.3,
+    "t_stat_by_date": 5.99,
+    "n_events": 5805,
+    "n_dates": 2717,
+    "first_half_pct": 2.59,
+    "second_half_pct": 2.48
+   }
+  },
+  "G02 gap down > 5% on > 2x volume": {
+   "5": {
+    "mean_excess_pct": 0.41,
+    "hit_rate_pct": 48.1,
+    "t_stat_by_date": -0.49,
+    "n_events": 6126,
+    "n_dates": 2545,
+    "first_half_pct": -0.3,
+    "second_half_pct": 0.18
+   },
+   "21": {
+    "mean_excess_pct": 0.73,
+    "hit_rate_pct": 48.3,
+    "t_stat_by_date": 1.7,
+    "n_events": 6112,
+    "n_dates": 2537,
+    "first_half_pct": 0.28,
+    "second_half_pct": 0.5
+   },
+   "63": {
+    "mean_excess_pct": 3.25,
+    "hit_rate_pct": 50.4,
+    "t_stat_by_date": 5.09,
+    "n_events": 6002,
+    "n_dates": 2511,
+    "first_half_pct": 2.16,
+    "second_half_pct": 2.69
+   }
+  },
+  "O01 RSI(14) crosses up through 30": {
+   "5": {
+    "mean_excess_pct": -0.05,
+    "hit_rate_pct": 48.7,
+    "t_stat_by_date": -0.72,
+    "n_events": 25111,
+    "n_dates": 3625,
+    "first_half_pct": -0.06,
+    "second_half_pct": -0.02
+   },
+   "21": {
+    "mean_excess_pct": -0.12,
+    "hit_rate_pct": 47.6,
+    "t_stat_by_date": 0.03,
+    "n_events": 25040,
+    "n_dates": 3615,
+    "first_half_pct": -0.2,
+    "second_half_pct": 0.2
+   },
+   "63": {
+    "mean_excess_pct": 0.38,
+    "hit_rate_pct": 48.2,
+    "t_stat_by_date": 2.48,
+    "n_events": 24698,
+    "n_dates": 3578,
+    "first_half_pct": 0.71,
+    "second_half_pct": 0.38
+   }
+  },
+  "O01b RSI(14) crosses up through 70": {
+   "5": {
+    "mean_excess_pct": -0.13,
+    "hit_rate_pct": 47.1,
+    "t_stat_by_date": -3.36,
+    "n_events": 50059,
+    "n_dates": 4823,
+    "first_half_pct": -0.23,
+    "second_half_pct": -0.01
+   },
+   "21": {
+    "mean_excess_pct": -0.16,
+    "hit_rate_pct": 47.1,
+    "t_stat_by_date": -2.45,
+    "n_events": 50013,
+    "n_dates": 4811,
+    "first_half_pct": -0.27,
+    "second_half_pct": -0.08
+   },
+   "63": {
+    "mean_excess_pct": -0.2,
+    "hit_rate_pct": 46.2,
+    "t_stat_by_date": -0.28,
+    "n_events": 49525,
+    "n_dates": 4772,
+    "first_half_pct": -0.17,
+    "second_half_pct": 0.1
+   }
+  },
+  "P03 Bollinger squeeze breakout up": {
+   "5": {
+    "mean_excess_pct": 0.02,
+    "hit_rate_pct": 49.4,
+    "t_stat_by_date": 1.4,
+    "n_events": 8317,
+    "n_dates": 2819,
+    "first_half_pct": 0.1,
+    "second_half_pct": 0.06
+   },
+   "21": {
+    "mean_excess_pct": -0.2,
+    "hit_rate_pct": 47.3,
+    "t_stat_by_date": -1.4,
+    "n_events": 8308,
+    "n_dates": 2811,
+    "first_half_pct": -0.17,
+    "second_half_pct": -0.18
+   },
+   "63": {
+    "mean_excess_pct": -0.14,
+    "hit_rate_pct": 47.1,
+    "t_stat_by_date": 0.32,
+    "n_events": 8232,
+    "n_dates": 2785,
+    "first_half_pct": 0.03,
+    "second_half_pct": 0.11
+   }
+  },
+  "P03b Bollinger squeeze breakdown": {
+   "5": {
+    "mean_excess_pct": -0.02,
+    "hit_rate_pct": 48.4,
+    "t_stat_by_date": 0.0,
+    "n_events": 6500,
+    "n_dates": 2318,
+    "first_half_pct": -0.02,
+    "second_half_pct": 0.02
+   },
+   "21": {
+    "mean_excess_pct": 0.2,
+    "hit_rate_pct": 49.1,
+    "t_stat_by_date": 0.6,
+    "n_events": 6475,
+    "n_dates": 2311,
+    "first_half_pct": 0.16,
+    "second_half_pct": 0.02
+   },
+   "63": {
+    "mean_excess_pct": 0.31,
+    "hit_rate_pct": 48.7,
+    "t_stat_by_date": 1.24,
+    "n_events": 6417,
+    "n_dates": 2289,
+    "first_half_pct": 0.49,
+    "second_half_pct": 0.18
+   }
+  }
+ },
+ "cross_sectional_monthly": {
+  "R01 12-1 momentum, top vs bottom decile": {
+   "monthly_spread_pct": -0.02,
+   "t": -0.04,
+   "months": 262,
+   "first_half_pct": -0.24,
+   "second_half_pct": 0.21,
+   "worst_month_pct": -54.3,
+   "worst_month": "2009-03-31"
+  },
+  "H02 52-week-high proximity, top vs bottom 30%": {
+   "monthly_spread_pct": -0.65,
+   "t": -2.37,
+   "months": 262,
+   "first_half_pct": -0.75,
+   "second_half_pct": -0.55,
+   "worst_month_pct": -32.7,
+   "worst_month": "2009-03-31"
+  }
+ }
+}

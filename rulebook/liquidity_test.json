@@ -1,0 +1,77 @@
+{
+ "bankrupt": {
+  "n": 46,
+  "L06_red_pct": 32.6,
+  "L06_amber_pct": 45.7,
+  "L04_red_pct_of_known": 29.3,
+  "due_tag_known_pct": 89.1,
+  "L06_hits": [
+   "Diamond Offshore",
+   "SmileDirectClub",
+   "Rite Aid",
+   "WeWork",
+   "JOANN",
+   "Express",
+   "Big Lots",
+   "Aeropostale",
+   "Penn Virginia",
+   "SandRidge Energy",
+   "Sears Holdings",
+   "Fred's",
+   "Destination Maternity",
+   "Pier 1 Imports",
+   "Pyxus"
+  ],
+  "L04_hits": [
+   "Chesapeake Energy",
+   "Revlon",
+   "Tupperware",
+   "Peabody Energy",
+   "Linn Energy",
+   "Penn Virginia",
+   "Cenveo",
+   "Westmoreland Coal",
+   "Sears Holdings",
+   "Windstream",
+   "Fred's",
+   "Destination Maternity"
+  ]
+ },
+ "sp500": {
+  "n": 389,
+  "L06_red_pct": 5.1,
+  "L06_amber_pct": 6.2,
+  "L04_red_pct_of_known": 8.8,
+  "due_tag_known_pct": 84.6
+ },
+ "broad": {
+  "n": 400,
+  "L06_red_pct": 26.8,
+  "L06_amber_pct": 35.8,
+  "L04_red_pct_of_known": 14.3,
+  "due_tag_known_pct": 43.8
+ },
+ "combined": {
+  "bankrupt": {
+   "n": 46,
+   "L04&weak": 26.1,
+   "L06&weak": 30.4,
+   "L06&EBITDA<=0": 28.3,
+   "(L04|L06)&weak": 47.8
+  },
+  "sp500": {
+   "n": 387,
+   "L04&weak": 5.4,
+   "L06&weak": 3.9,
+   "L06&EBITDA<=0": 0.0,
+   "(L04|L06)&weak": 5.9
+  },
+  "broad": {
+   "n": 400,
+   "L04&weak": 4.8,
+   "L06&weak": 18.5,
+   "L06&EBITDA<=0": 21.8,
+   "(L04|L06)&weak": 19.2
+  }
+ }
+}

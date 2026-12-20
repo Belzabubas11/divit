@@ -1,0 +1,119 @@
+{
+ "millions": {
+  "bankrupt": {
+   "n": 44,
+   "p_gt_0.5_pct": 100.0,
+   "p_gt_0.8_pct": 88.6,
+   "p_gt_0.038_pct": 100.0,
+   "median_p": 0.989
+  },
+  "bankrupt_misses_at_0.5": [],
+  "sp500": {
+   "n": 381,
+   "p_gt_0.5_pct": 57.2,
+   "p_gt_0.8_pct": 22.0,
+   "p_gt_0.038_pct": 94.5,
+   "median_p": 0.579
+  },
+  "broad": {
+   "n": 392,
+   "p_gt_0.5_pct": 83.7,
+   "p_gt_0.8_pct": 63.0,
+   "p_gt_0.038_pct": 96.7,
+   "median_p": 0.914
+  }
+ },
+ "thousands": {
+  "bankrupt": {
+   "n": 44,
+   "p_gt_0.5_pct": 81.8,
+   "p_gt_0.8_pct": 54.5,
+   "p_gt_0.038_pct": 100.0,
+   "median_p": 0.84
+  },
+  "bankrupt_misses_at_0.5": [
+   "Whiting Petroleum",
+   "Diamond Offshore",
+   "Chesapeake Energy",
+   "Mallinckrodt",
+   "Alpha Natural Resources",
+   "Arch Coal",
+   "PG&E",
+   "Approach Resources"
+  ],
+  "sp500": {
+   "n": 381,
+   "p_gt_0.5_pct": 5.2,
+   "p_gt_0.8_pct": 1.8,
+   "p_gt_0.038_pct": 69.6,
+   "median_p": 0.076
+  },
+  "broad": {
+   "n": 392,
+   "p_gt_0.5_pct": 43.4,
+   "p_gt_0.8_pct": 33.9,
+   "p_gt_0.038_pct": 87.2,
+   "median_p": 0.391
+  }
+ },
+ "dollars": {
+  "bankrupt": {
+   "n": 44,
+   "p_gt_0.5_pct": 20.5,
+   "p_gt_0.8_pct": 9.1,
+   "p_gt_0.038_pct": 86.4,
+   "median_p": 0.24
+  },
+  "bankrupt_misses_at_0.5": [
+   "Whiting Petroleum",
+   "Frontier Communications",
+   "Diamond Offshore",
+   "Intelsat",
+   "J.C. Penney",
+   "Chesapeake Energy",
+   "Mallinckrodt",
+   "Endo International",
+   "Party City",
+   "Bed Bath & Beyond",
+   "SmileDirectClub",
+   "Rite Aid",
+   "WeWork",
+   "JOANN",
+   "Express",
+   "Big Lots",
+   "Spirit Airlines",
+   "Alpha Natural Resources",
+   "Arch Coal",
+   "Peabody Energy",
+   "Aeropostale",
+   "Breitburn Energy",
+   "Gymboree",
+   "Sears Holdings",
+   "PG&E",
+   "Windstream",
+   "Sanchez Energy",
+   "Fred's",
+   "EP Energy",
+   "Destination Maternity",
+   "Dean Foods",
+   "Approach Resources",
+   "McDermott",
+   "Pier 1 Imports",
+   "Pyxus"
+  ],
+  "sp500": {
+   "n": 381,
+   "p_gt_0.5_pct": 1.3,
+   "p_gt_0.8_pct": 1.0,
+   "p_gt_0.038_pct": 7.6,
+   "median_p": 0.005
+  },
+  "broad": {
+   "n": 392,
+   "p_gt_0.5_pct": 23.2,
+   "p_gt_0.8_pct": 19.4,
+   "p_gt_0.038_pct": 49.0,
+   "median_p": 0.037
+  }
+ }
+}

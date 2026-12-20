@@ -1,0 +1,683 @@
+{
+ "companies": 389,
+ "note": "* = threshold variant computable from engine rows only",
+ "rates": {
+  "G01": {
+   "fires_pct": 14.9,
+   "count": 58,
+   "examples": [
+    "ALB",
+    "MO",
+    "BKR",
+    "BMY",
+    "BF-B",
+    "CHRW",
+    "CARR",
+    "CRL",
+    "CHTR",
+    "CVX",
+    "CMCSA",
+    "FIX",
+    "STZ",
+    "CSX",
+    "CMI"
+   ]
+  },
+  "G02": {
+   "fires_pct": 5.9,
+   "count": 23,
+   "examples": [
+    "CARR",
+    "CI",
+    "FIX",
+    "STZ",
+    "FOXA",
+    "FOX",
+    "FCX",
+    "GM",
+    "KLAC",
+    "NEM",
+    "NVDA",
+    "NVR",
+    "PCAR",
+    "PFE",
+    "PTC"
+   ]
+  },
+  "G08": {
+   "fires_pct": 4.9,
+   "count": 19,
+   "examples": [
+    "T",
+    "BBY",
+    "CHRW",
+    "CHD",
+    "CLX",
+    "KO",
+    "CMCSA",
+    "FIX",
+    "DAL",
+    "GILD",
+    "MPC",
+    "PSX",
+    "PPG",
+    "PTC",
+    "QCOM"
+   ]
+  },
+  "G09": {
+   "fires_pct": 11.3,
+   "count": 44,
+   "examples": [
+    "A",
+    "ALGN",
+    "AME",
+    "AMGN",
+    "AVY",
+    "BBY",
+    "CDW",
+    "CI",
+    "CSCO",
+    "CMS",
+    "COHR",
+    "COO",
+    "EBAY",
+    "EME",
+    "GILD"
+   ]
+  },
+  "M07": {
+   "fires_pct": 4.4,
+   "count": 17,
+   "examples": [
+    "ALB",
+    "AXON",
+    "BAX",
+    "CNC",
+    "CRWD",
+    "DDOG",
+    "DOW",
+    "ECHO",
+    "F",
+    "INTC",
+    "IFF",
+    "IP",
+    "KHC",
+    "LYB",
+    "MRNA"
+   ]
+  },
+  "M09*": {
+   "fires_pct": 12.6,
+   "count": 49,
+   "examples": [
+    "APD",
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "AEE",
+    "AEP",
+    "AWK",
+    "T",
+    "ATO",
+    "CNP",
+    "CHTR",
+    "COHR",
+    "CSX",
+    "DVN",
+    "DUK"
+   ]
+  },
+  "R03": {
+   "fires_pct": 42.4,
+   "count": 165,
+   "examples": [
+    "MMM",
+    "AOS",
+    "ABBV",
+    "ACN",
+    "ADBE",
+    "A",
+    "ABNB",
+    "ALLE",
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "AMGN",
+    "APH",
+    "AAPL",
+    "AMAT"
+   ]
+  },
+  "R02*": {
+   "fires_pct": 19.0,
+   "count": 74,
+   "examples": [
+    "AMD",
+    "APD",
+    "ALB",
+    "LNT",
+    "AEE",
+    "AEP",
+    "AWK",
+    "APTV",
+    "ADM",
+    "AXON",
+    "BAX",
+    "BDX",
+    "BE",
+    "CNC",
+    "CNP"
+   ]
+  },
+  "R01*": {
+   "fires_pct": 62.2,
+   "count": 242,
+   "examples": [
+    "MMM",
+    "AOS",
+    "ABT",
+    "ABBV",
+    "ACN",
+    "A",
+    "ALGN",
+    "ALLE",
+    "GOOGL",
+    "GOOG",
+    "MO",
+    "AMZN",
+    "AME",
+    "AMGN",
+    "APH"
+   ]
+  },
+  "L01": {
+   "fires_pct": 8.5,
+   "count": 33,
+   "examples": [
+    "AEE",
+    "AEP",
+    "AWK",
+    "ATO",
+    "AZO",
+    "CAH",
+    "CCL",
+    "CHTR",
+    "DRI",
+    "DAL",
+    "FANG",
+    "ECHO",
+    "EVRG",
+    "FE",
+    "GEN"
+   ]
+  },
+  "L03": {
+   "fires_pct": 28.8,
+   "count": 112,
+   "examples": [
+    "ABBV",
+    "ADBE",
+    "LNT",
+    "MO",
+    "AEE",
+    "AEP",
+    "AWK",
+    "T",
+    "ATO",
+    "ADSK",
+    "AZO",
+    "BDX",
+    "CAH",
+    "CCL",
+    "COR"
+   ]
+  },
+  "L05": {
+   "fires_pct": 19.5,
+   "count": 76,
+   "examples": [
+    "AOS",
+    "ACN",
+    "AMD",
+    "APD",
+    "ABNB",
+    "ALGN",
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "AMAT",
+    "ANET",
+    "ADSK",
+    "BBY",
+    "CDNS",
+    "CNC"
+   ]
+  },
+  "D01": {
+   "fires_pct": 18.5,
+   "count": 72,
+   "examples": [
+    "ABBV",
+    "ALB",
+    "LNT",
+    "AMCR",
+    "AEE",
+    "AEP",
+    "AWK",
+    "AXON",
+    "BAX",
+    "BE",
+    "BA",
+    "BG",
+    "CASY",
+    "CNP",
+    "CRL"
+   ]
+  },
+  "D02": {
+   "fires_pct": 40.4,
+   "count": 157,
+   "examples": [
+    "AOS",
+    "ABT",
+    "ACN",
+    "AMD",
+    "A",
+    "APD",
+    "ABNB",
+    "ALGN",
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "AME",
+    "AAPL",
+    "AMAT",
+    "APP"
+   ]
+  },
+  "D04 red": {
+   "fires_pct": 5.7,
+   "count": 22,
+   "examples": [
+    "APD",
+    "ALB",
+    "AXON",
+    "BAX",
+    "BE",
+    "CNC",
+    "CRL",
+    "CRWD",
+    "CVS",
+    "DDOG",
+    "DOW",
+    "F",
+    "GPC",
+    "HAS",
+    "INTC"
+   ]
+  },
+  "D04 amber": {
+   "fires_pct": 10.3,
+   "count": 40,
+   "examples": [
+    "LNT",
+    "AMCR",
+    "AEE",
+    "AEP",
+    "BA",
+    "BG",
+    "CNP",
+    "CMS",
+    "ED",
+    "D",
+    "DUK",
+    "DD",
+    "ETR",
+    "EL",
+    "EVRG"
+   ]
+  },
+  "D05": {
+   "fires_pct": 68.6,
+   "count": 267,
+   "examples": [
+    "AOS",
+    "ABT",
+    "ABBV",
+    "ACN",
+    "AMD",
+    "A",
+    "APD",
+    "ABNB",
+    "ALB",
+    "ALLE",
+    "GOOGL",
+    "GOOG",
+    "MO",
+    "AMZN",
+    "AME"
+   ]
+  },
+  "D10": {
+   "fires_pct": 26.0,
+   "count": 101,
+   "examples": [
+    "AOS",
+    "ABT",
+    "ACN",
+    "AMD",
+    "APD",
+    "ABNB",
+    "ALB",
+    "ALGN",
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "AME",
+    "ADI",
+    "AMAT",
+    "ADM"
+   ]
+  },
+  "D08/D09 neg equity": {
+   "fires_pct": 6.7,
+   "count": 26,
+   "examples": [
+    "ABBV",
+    "MO",
+    "AZO",
+    "BKNG",
+    "CAH",
+    "DVA",
+    "DELL",
+    "DPZ",
+    "FICO",
+    "FDXF",
+    "HCA",
+    "HLT",
+    "LOW",
+    "MAR",
+    "MAS"
+   ]
+  },
+  "Q01*": {
+   "fires_pct": 3.1,
+   "count": 12,
+   "examples": [
+    "MMM",
+    "BA",
+    "CVNA",
+    "KO",
+    "COHR",
+    "ELV",
+    "FDXF",
+    "LEN",
+    "MRVL",
+    "SOLV",
+    "SMCI",
+    "WDC"
+   ]
+  },
+  "Q02": {
+   "fires_pct": 75.3,
+   "count": 293,
+   "examples": [
+    "AOS",
+    "ABT",
+    "ACN",
+    "ADBE",
+    "AMD",
+    "A",
+    "ABNB",
+    "ALGN",
+    "ALLE",
+    "LNT",
+    "GOOGL",
+    "GOOG",
+    "MO",
+    "AMZN",
+    "AMCR"
+   ]
+  },
+  "C01 amber": {
+   "fires_pct": 9.3,
+   "count": 36,
+   "examples": [
+    "AMCR",
+    "ATO",
+    "AXON",
+    "BE",
+    "BA",
+    "BG",
+    "CVNA",
+    "COHR",
+    "COP",
+    "ED",
+    "FANG",
+    "ECHO",
+    "ETR",
+    "EQT",
+    "ES"
+   ]
+  },
+  "C02": {
+   "fires_pct": 49.4,
+   "count": 192,
+   "examples": [
+    "MMM",
+    "AOS",
+    "ACN",
+    "ADBE",
+    "A",
+    "ABNB",
+    "AKAM",
+    "ALGN",
+    "ALLE",
+    "GOOGL",
+    "GOOG",
+    "MO",
+    "ADI",
+    "AAPL",
+    "AMAT"
+   ]
+  },
+  "C07": {
+   "fires_pct": 14.7,
+   "count": 57,
+   "examples": [
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "APH",
+    "AMAT",
+    "APP",
+    "ANET",
+    "AXON",
+    "BE",
+    "BG",
+    "CVNA",
+    "CVX",
+    "CIEN",
+    "COHR",
+    "FIX"
+   ]
+  },
+  "E06*": {
+   "fires_pct": 35.0,
+   "count": 136,
+   "examples": [
+    "MMM",
+    "ADBE",
+    "ABNB",
+    "AKAM",
+    "ALGN",
+    "ALLE",
+    "LNT",
+    "AMCR",
+    "AME",
+    "AMGN",
+    "AAPL",
+    "APP",
+    "APTV",
+    "ADSK",
+    "ADP"
+   ]
+  },
+  "S01": {
+   "fires_pct": 22.4,
+   "count": 87,
+   "examples": [
+    "ADBE",
+    "AMD",
+    "ALB",
+    "ALLE",
+    "LNT",
+    "GOOGL",
+    "GOOG",
+    "AMGN",
+    "AAPL",
+    "APP",
+    "APTV",
+    "T",
+    "ADSK",
+    "ADP",
+    "BSX"
+   ]
+  },
+  "S02": {
+   "fires_pct": 0.5,
+   "count": 2,
+   "examples": [
+    "ECHO",
+    "MRNA"
+   ]
+  },
+  "S03 red": {
+   "fires_pct": 20.3,
+   "count": 79,
+   "examples": [
+    "ABBV",
+    "AEE",
+    "AEP",
+    "AWK",
+    "AMGN",
+    "T",
+    "ADSK",
+    "AZO",
+    "CAH",
+    "CCL",
+    "COR",
+    "CNC",
+    "CNP",
+    "CHTR",
+    "CMS"
+   ]
+  },
+  "S03 grey": {
+   "fires_pct": 23.9,
+   "count": 93,
+   "examples": [
+    "APD",
+    "ABNB",
+    "LNT",
+    "AMCR",
+    "ATO",
+    "ADP",
+    "BKR",
+    "BDX",
+    "BBY",
+    "BE",
+    "BA",
+    "BMY",
+    "CARR",
+    "CDW",
+    "CRL"
+   ]
+  },
+  "S04": {
+   "fires_pct": 53.7,
+   "count": 209,
+   "examples": [
+    "MMM",
+    "AOS",
+    "ABT",
+    "ACN",
+    "ADBE",
+    "AMD",
+    "A",
+    "AKAM",
+    "ALB",
+    "ALGN",
+    "ALLE",
+    "GOOGL",
+    "GOOG",
+    "MO",
+    "AMZN"
+   ]
+  },
+  "S08 red": {
+   "fires_pct": 11.1,
+   "count": 43,
+   "examples": [
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "BALL",
+    "BG",
+    "COHR",
+    "FIX",
+    "D",
+    "ECL",
+    "EME",
+    "FFIV",
+    "FLEX",
+    "GRMN",
+    "GEV",
+    "GNRC"
+   ]
+  },
+  "S08 amber": {
+   "fires_pct": 19.8,
+   "count": 77,
+   "examples": [
+    "ABBV",
+    "ACN",
+    "AMD",
+    "AME",
+    "AMGN",
+    "ADI",
+    "AMAT",
+    "ANET",
+    "ATO",
+    "AZO",
+    "BMY",
+    "AVGO",
+    "CAT",
+    "COR",
+    "CVX"
+   ]
+  },
+  "S11 rule of 40 (all sectors)": {
+   "fires_pct": 33.4,
+   "count": 130,
+   "examples": [
+    "ADBE",
+    "AMD",
+    "LNT",
+    "GOOGL",
+    "GOOG",
+    "MO",
+    "AMCR",
+    "AEE",
+    "AEP",
+    "AWK",
+    "AMGN",
+    "APH",
+    "ADI",
+    "AAPL",
+    "AMAT"
+   ]
+  }
+ }
+}

@@ -1,0 +1,2428 @@
+{
+ "summary": {
+  "bankrupt": {
+   "n_with_10k": 46,
+   "naive_pct": 43.5,
+   "strict_pct": 21.7
+  },
+  "sp500": {
+   "n_with_10k": 147,
+   "naive_pct": 2.7,
+   "strict_pct": 0.7
+  },
+  "broad": {
+   "n_with_10k": 145,
+   "naive_pct": 26.2,
+   "strict_pct": 15.2
+  },
+  "bankrupt_strict_hits": [
+   "Frontier Communications",
+   "Tupperware",
+   "Peabody Energy",
+   "Linn Energy",
+   "Penn Virginia",
+   "SandRidge Energy",
+   "iHeartMedia",
+   "Westmoreland Coal",
+   "Fred's",
+   "Approach Resources"
+  ],
+  "note": "strict now includes the 'our ability' wording (merged 2026-12-20)"
+ },
+ "detail": {
+  "bankrupt": [
+   {
+    "name": "Whiting Petroleum",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Frontier Communications",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Diamond Offshore",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Intelsat",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "J.C. Penney",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Hertz",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Chesapeake Energy",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Mallinckrodt",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Revlon",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Endo International",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Party City",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Bed Bath & Beyond",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SmileDirectClub",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Rite Aid",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WeWork",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "JOANN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Express",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "Big Lots",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Tupperware",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Spirit Airlines",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Walter Energy",
+    "naive": true,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "Alpha Natural Resources",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Arch Coal",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Peabody Energy",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Ultra Petroleum",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Aeropostale",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Linn Energy",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Penn Virginia",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Breitburn Energy",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SandRidge Energy",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Gymboree",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Cumulus Media",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Cenveo",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "iHeartMedia",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Westmoreland Coal",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "Sears Holdings",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PG&E",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Windstream",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Weatherford",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Sanchez Energy",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Fred's",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "EP Energy",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Destination Maternity",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Dean Foods",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Approach Resources",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "McDermott",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Pier 1 Imports",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "Pyxus",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   }
+  ],
+  "sp500": [
+   {
+    "name": "HPQ",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WDAY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DRI",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GNRC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "NOW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WAT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TPL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TWLO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MRK",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AZO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TEL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EME",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LULU",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DGX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EFX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RVTY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TKO",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LDOS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VYLR",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "HAL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AME",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CHD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DECK",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SNA",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GWW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "IEX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FTNT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "APTV",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ROST",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AEE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PNR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CEG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CCL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PCG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AMGN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "STX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WDC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GRMN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BBY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ROP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "XEL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VST",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "OKTA",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CNP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "HD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EIX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TPR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SHW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MAS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "META",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VTRS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AVY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ORLY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "IP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CTSH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GEN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BSX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CMCSA",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ATO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CAH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "XOM",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "CPRT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SLB",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "HUM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EBAY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MNST",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FIX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TTWO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EXPD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "COST",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "OKE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "JBL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ECHO",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "FTV",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FSLR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DXCM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VEEV",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LITE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MU",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "IQV",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CSCO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DLTR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PHM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "NVDA",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CRH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FOX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MRNA",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PPG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MKC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RTX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ROK",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VLO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EOG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SYY",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "PTC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PANW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AEP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WMB",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AKAM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KMB",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "NCLH",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TER",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "APP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ITW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LYV",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CASY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EXPE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WMT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TGT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TJX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RMD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SRE",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CHTR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TDG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PLTR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LLY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "HSIC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ON",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "OMC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "HSY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MAR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "T",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EXC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "F",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "HRL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "URI",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CMG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ORCL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WAB",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SJM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LYB",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "INTU",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MRVL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DHR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ADI",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BKNG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KLAC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FDX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VZ",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   }
+  ],
+  "broad": [
+   {
+    "name": "TDS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CHTRP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GHC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VGTK",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "BNED",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LASR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SREA",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "JMIA",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "XPEV",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "INFU",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MNTS",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CDLX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MRAM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GIL",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "PKOH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RCON",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "NIU",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "MAMO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "JL",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "GCTS",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "NEXA",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "CTOS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EQPT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "QUBT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AURX",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "SXTC",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "NVAX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PXS",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "MATX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "LPTH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TNK",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "OCC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "APYX",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KLIC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ODRS",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "RSKD",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "GNTX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DPLS",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BNAI",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "RH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FBYD",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "JCTC",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WNC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MRM",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "GMHS",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "MMA",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "NMM",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "SHOE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MASK",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "TATT",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "ATPC",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "OSPN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "JF",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "KODK",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WYY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RSSS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BGFR",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PVIT",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "HLLY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WFRD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PYYX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GKOS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MNTK",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MITI",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "TASK",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "TMGI",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ADSE",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "UAN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ZYME",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "JZXN",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "ELTP",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ELTK",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "ZOOZ",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "SNTI",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "WLKP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RLAY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RPRX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CLAR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MOB",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "VENU",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ICLR",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "SND",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KWR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ESI",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PODC",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "SM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CXM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KUST",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VERI",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "DUOL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KRUS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SGHC",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "RNTZ",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "JILL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GWRS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CSV",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PNXP",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "CWH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SONM",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "HTHT",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "PRIM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ONEW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "RKLB",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ICCM",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "GDLG",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AEYE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GNS",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "NXGL",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "WVE",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PAVM",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "IMCC",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "WGS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "IMPP",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "VREX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EGG",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "MTX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PCTY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WOK",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "SYPR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "IMDX",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "FRSH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SEG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BOOM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VVX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KNSA",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BBW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EPD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "OKMN",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "CNNE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "UAVS",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "CASK",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "OLB",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DCGO",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "EVOH",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "AIRI",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "BXC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "XMAX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EXP",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "NN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "HUHU",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "CTM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FRPT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "DDD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BRFH",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "WFF",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "MAN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SWAG",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ALC",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "CNH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "OGG",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "INTJ",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "FHTX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FRSX",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "GHM",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CRAI",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CRE",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "NVMI",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "NNOX",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "VOXR",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "ZEO",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "VSTS",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "WTTR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "PLAG",
+    "naive": true,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FOCL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BKTI",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MANU",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "ALIT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "STTK",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SUPN",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "KARX",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "LWAY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ADEA",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "STG",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "HCWB",
+    "naive": true,
+    "strict": true,
+    "has_10k": true
+   },
+   {
+    "name": "IVFH",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "GURE",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "BDL",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "CKDXF",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "SOJC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "SXC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FAMI",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "FIRY",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "HTLM",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "AMBP",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "ALKT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "FRD",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AMRX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "POST",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "JYD",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "MITQ",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "MWG",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "RBC",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "NIO",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "IAG",
+    "naive": false,
+    "strict": false,
+    "has_10k": false
+   },
+   {
+    "name": "FLYW",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AMR",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "ARCT",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "EML",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   },
+   {
+    "name": "AGX",
+    "naive": false,
+    "strict": false,
+    "has_10k": true
+   }
+  ]
+ }
+}

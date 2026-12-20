@@ -1,0 +1,807 @@
+{
+ "cutoff": "2025-01-01",
+ "companies": [
+  [
+   "APP",
+   "Communication Services"
+  ],
+  [
+   "FOX",
+   "Communication Services"
+  ],
+  [
+   "META",
+   "Communication Services"
+  ],
+  [
+   "RDDT",
+   "Communication Services"
+  ],
+  [
+   "ABNB",
+   "Consumer Discretionary"
+  ],
+  [
+   "DPZ",
+   "Consumer Discretionary"
+  ],
+  [
+   "LOW",
+   "Consumer Discretionary"
+  ],
+  [
+   "RL",
+   "Consumer Discretionary"
+  ],
+  [
+   "ADM",
+   "Consumer Staples"
+  ],
+  [
+   "DG",
+   "Consumer Staples"
+  ],
+  [
+   "KMB",
+   "Consumer Staples"
+  ],
+  [
+   "PG",
+   "Consumer Staples"
+  ],
+  [
+   "APA",
+   "Energy"
+  ],
+  [
+   "EOG",
+   "Energy"
+  ],
+  [
+   "KMI",
+   "Energy"
+  ],
+  [
+   "SLB",
+   "Energy"
+  ],
+  [
+   "ACGL",
+   "Financials"
+  ],
+  [
+   "CB",
+   "Financials"
+  ],
+  [
+   "HOOD",
+   "Financials"
+  ],
+  [
+   "PGR",
+   "Financials"
+  ],
+  [
+   "A",
+   "Health Care"
+  ],
+  [
+   "COR",
+   "Health Care"
+  ],
+  [
+   "IDXX",
+   "Health Care"
+  ],
+  [
+   "PODD",
+   "Health Care"
+  ],
+  [
+   "ADP",
+   "Industrials"
+  ],
+  [
+   "EME",
+   "Industrials"
+  ],
+  [
+   "IEX",
+   "Industrials"
+  ],
+  [
+   "PH",
+   "Industrials"
+  ],
+  [
+   "AAPL",
+   "Information Technology"
+  ],
+  [
+   "DDOG",
+   "Information Technology"
+  ],
+  [
+   "LITE",
+   "Information Technology"
+  ],
+  [
+   "Q",
+   "Information Technology"
+  ],
+  [
+   "ALB",
+   "Materials"
+  ],
+  [
+   "CRH",
+   "Materials"
+  ],
+  [
+   "LIN",
+   "Materials"
+  ],
+  [
+   "PKG",
+   "Materials"
+  ],
+  [
+   "AMT",
+   "Real Estate"
+  ],
+  [
+   "DLR",
+   "Real Estate"
+  ],
+  [
+   "INVH",
+   "Real Estate"
+  ],
+  [
+   "REG",
+   "Real Estate"
+  ],
+  [
+   "AEE",
+   "Utilities"
+  ],
+  [
+   "D",
+   "Utilities"
+  ],
+  [
+   "EVRG",
+   "Utilities"
+  ],
+  [
+   "PCG",
+   "Utilities"
+  ]
+ ],
+ "failed": [],
+ "inputs": {
+  "SG&A": {
+   "pct": 86,
+   "missing": [
+    "KMB",
+    "PGR",
+    "AEE",
+    "D",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "GeneralAndAdministrativeExpense": 17,
+    "SellingGeneralAndAdministrativeExpense": 21
+   }
+  },
+  "R&D": {
+   "pct": 48,
+   "missing": [
+    "FOX",
+    "DPZ",
+    "LOW",
+    "RL",
+    "DG",
+    "APA",
+    "EOG",
+    "KMI",
+    "ACGL",
+    "CB",
+    "PGR",
+    "COR",
+    "EME",
+    "CRH",
+    "PKG",
+    "AMT",
+    "DLR",
+    "INVH",
+    "REG",
+    "AEE",
+    "D",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "ResearchAndDevelopmentExpense": 21
+   }
+  },
+  "Sales & marketing": {
+   "pct": 18,
+   "missing": [
+    "FOX",
+    "DPZ",
+    "LOW",
+    "RL",
+    "ADM",
+    "DG",
+    "KMB",
+    "PG",
+    "APA",
+    "EOG",
+    "KMI",
+    "SLB",
+    "ACGL",
+    "CB",
+    "HOOD",
+    "PGR",
+    "A",
+    "COR",
+    "PODD",
+    "ADP",
+    "EME",
+    "IEX",
+    "PH",
+    "LITE",
+    "Q",
+    "ALB",
+    "CRH",
+    "PKG",
+    "AMT",
+    "DLR",
+    "INVH",
+    "REG",
+    "AEE",
+    "D",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "SellingAndMarketingExpense": 7,
+    "SellingExpense": 1
+   }
+  },
+  "Advertising": {
+   "pct": 36,
+   "missing": [
+    "APP",
+    "ADM",
+    "APA",
+    "EOG",
+    "KMI",
+    "SLB",
+    "ACGL",
+    "CB",
+    "COR",
+    "ADP",
+    "EME",
+    "PH",
+    "AAPL",
+    "DDOG",
+    "LITE",
+    "Q",
+    "ALB",
+    "CRH",
+    "LIN",
+    "PKG",
+    "AMT",
+    "DLR",
+    "INVH",
+    "REG",
+    "AEE",
+    "D",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "AdvertisingExpense": 15,
+    "MarketingAndAdvertisingExpense": 1
+   }
+  },
+  "Stock-based comp": {
+   "pct": 91,
+   "missing": [
+    "KMI",
+    "CB",
+    "EME",
+    "DLR"
+   ],
+   "tags": {
+    "ShareBasedCompensation": 35,
+    "AllocatedShareBasedCompensationExpense": 5
+   }
+  },
+  "Pre-tax income": {
+   "pct": 95,
+   "missing": [
+    "LITE",
+    "INVH"
+   ],
+   "tags": {
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest": 37,
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments": 5
+   }
+  },
+  "Income tax": {
+   "pct": 95,
+   "missing": [
+    "INVH",
+    "REG"
+   ],
+   "tags": {
+    "IncomeTaxExpenseBenefit": 42
+   }
+  },
+  "Dividends paid": {
+   "pct": 75,
+   "missing": [
+    "APP",
+    "RDDT",
+    "ABNB",
+    "EOG",
+    "ACGL",
+    "HOOD",
+    "IDXX",
+    "PODD",
+    "DDOG",
+    "LITE",
+    "CRH"
+   ],
+   "tags": {
+    "PaymentsOfDividends": 13,
+    "PaymentsOfDividendsCommonStock": 20
+   }
+  },
+  "Dividends per share": {
+   "pct": 73,
+   "missing": [
+    "APP",
+    "FOX",
+    "RDDT",
+    "ABNB",
+    "SLB",
+    "HOOD",
+    "IDXX",
+    "PODD",
+    "DDOG",
+    "LITE",
+    "DLR",
+    "PCG"
+   ],
+   "tags": {
+    "CommonStockDividendsPerShareDeclared": 30,
+    "CommonStockDividendsPerShareCashPaid": 2
+   }
+  },
+  "Buybacks": {
+   "pct": 75,
+   "missing": [
+    "APA",
+    "SLB",
+    "PGR",
+    "DDOG",
+    "ALB",
+    "DLR",
+    "REG",
+    "AEE",
+    "D",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "PaymentsForRepurchaseOfCommonStock": 33
+   }
+  },
+  "Stock issued": {
+   "pct": 55,
+   "missing": [
+    "APP",
+    "META",
+    "ABNB",
+    "LOW",
+    "RL",
+    "ADM",
+    "DG",
+    "APA",
+    "KMI",
+    "ACGL",
+    "PGR",
+    "A",
+    "IDXX",
+    "ADP",
+    "EME",
+    "IEX",
+    "AAPL",
+    "PKG",
+    "DLR",
+    "INVH"
+   ],
+   "tags": {
+    "ProceedsFromStockOptionsExercised": 17,
+    "ProceedsFromIssuanceOfCommonStock": 7
+   }
+  },
+  "Debt issued": {
+   "pct": 82,
+   "missing": [
+    "RDDT",
+    "DG",
+    "HOOD",
+    "IDXX",
+    "EME",
+    "DDOG",
+    "REG",
+    "PCG"
+   ],
+   "tags": {
+    "ProceedsFromIssuanceOfDebt": 9,
+    "ProceedsFromIssuanceOfLongTermDebt": 23,
+    "ProceedsFromIssuanceOfSeniorLongTermDebt": 4
+   }
+  },
+  "Debt repaid": {
+   "pct": 66,
+   "missing": [
+    "META",
+    "RDDT",
+    "DPZ",
+    "DG",
+    "APA",
+    "ACGL",
+    "HOOD",
+    "PGR",
+    "PODD",
+    "DDOG",
+    "LITE",
+    "PKG",
+    "AMT",
+    "INVH",
+    "REG"
+   ],
+   "tags": {
+    "RepaymentsOfDebt": 4,
+    "RepaymentsOfLongTermDebt": 24,
+    "RepaymentsOfSeniorDebt": 1
+   }
+  },
+  "Accounts payable": {
+   "pct": 80,
+   "missing": [
+    "ACGL",
+    "CB",
+    "PGR",
+    "IEX",
+    "ALB",
+    "DLR",
+    "INVH",
+    "REG",
+    "PCG"
+   ],
+   "tags": {
+    "AccountsPayableCurrent": 31,
+    "AccountsPayableAndAccruedLiabilitiesCurrent": 4
+   }
+  },
+  "Goodwill": {
+   "pct": 89,
+   "missing": [
+    "APA",
+    "EOG",
+    "PGR",
+    "AAPL",
+    "PCG"
+   ],
+   "tags": {
+    "Goodwill": 39
+   }
+  },
+  "Intangibles": {
+   "pct": 84,
+   "missing": [
+    "DPZ",
+    "APA",
+    "EOG",
+    "PGR",
+    "AEE",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "FiniteLivedIntangibleAssetsNet": 9,
+    "IntangibleAssetsNetExcludingGoodwill": 28
+   }
+  },
+  "Gross PP&E": {
+   "pct": 57,
+   "missing": [
+    "APP",
+    "FOX",
+    "META",
+    "ABNB",
+    "LOW",
+    "APA",
+    "KMI",
+    "ACGL",
+    "CB",
+    "PODD",
+    "Q",
+    "CRH",
+    "LIN",
+    "AMT",
+    "DLR",
+    "INVH",
+    "REG",
+    "AEE",
+    "EVRG"
+   ],
+   "tags": {
+    "PropertyPlantAndEquipmentGross": 25
+   }
+  },
+  "Debt due < 1 year": {
+   "pct": 77,
+   "missing": [
+    "RDDT",
+    "SLB",
+    "ACGL",
+    "HOOD",
+    "EME",
+    "DDOG",
+    "PKG",
+    "DLR",
+    "INVH",
+    "REG"
+   ],
+   "tags": {
+    "ShortTermBorrowings": 3,
+    "LongTermDebtCurrent": 21,
+    "LongTermDebtAndCapitalLeaseObligationsCurrent": 7,
+    "DebtCurrent": 3
+   }
+  },
+  "Interest paid (cash)": {
+   "pct": 91,
+   "missing": [
+    "RDDT",
+    "AAPL",
+    "DDOG",
+    "Q"
+   ],
+   "tags": {
+    "InterestPaidNet": 37,
+    "InterestPaid": 3
+   }
+  },
+  "Acquisitions": {
+   "pct": 59,
+   "missing": [
+    "APP",
+    "META",
+    "ABNB",
+    "DPZ",
+    "RL",
+    "DG",
+    "KMB",
+    "APA",
+    "SLB",
+    "PGR",
+    "PODD",
+    "AAPL",
+    "Q",
+    "ALB",
+    "AEE",
+    "D",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "PaymentsToAcquireBusinessesNetOfCashAcquired": 24,
+    "PaymentsToAcquireBusinessesGross": 2
+   }
+  },
+  "Operating lease liability": {
+   "pct": 100,
+   "missing": [],
+   "tags": {
+    "OperatingLeaseLiability": 44
+   }
+  },
+  "Lease cost": {
+   "pct": 89,
+   "missing": [
+    "APA",
+    "SLB",
+    "LIN",
+    "DLR",
+    "AEE"
+   ],
+   "tags": {
+    "OperatingLeaseCost": 36,
+    "LeaseCost": 3
+   }
+  },
+  "RPO (backlog)": {
+   "pct": 25,
+   "missing": [
+    "APP",
+    "FOX",
+    "META",
+    "ABNB",
+    "LOW",
+    "RL",
+    "ADM",
+    "DG",
+    "KMB",
+    "PG",
+    "APA",
+    "EOG",
+    "SLB",
+    "ACGL",
+    "CB",
+    "HOOD",
+    "PGR",
+    "COR",
+    "IDXX",
+    "PODD",
+    "ADP",
+    "IEX",
+    "AAPL",
+    "LITE",
+    "Q",
+    "ALB",
+    "PKG",
+    "AMT",
+    "DLR",
+    "REG",
+    "AEE",
+    "D",
+    "PCG"
+   ],
+   "tags": {
+    "RevenueRemainingPerformanceObligation": 11
+   }
+  },
+  "Deferred revenue": {
+   "pct": 66,
+   "missing": [
+    "DG",
+    "KMB",
+    "PG",
+    "APA",
+    "EOG",
+    "SLB",
+    "ACGL",
+    "CB",
+    "PGR",
+    "COR",
+    "PKG",
+    "DLR",
+    "REG",
+    "EVRG",
+    "PCG"
+   ],
+   "tags": {
+    "ContractWithCustomerLiabilityCurrent": 21,
+    "ContractWithCustomerLiability": 7,
+    "DeferredRevenueCurrent": 1
+   }
+  },
+  "Change in receivables": {
+   "pct": 59,
+   "missing": [
+    "FOX",
+    "ABNB",
+    "DPZ",
+    "DG",
+    "EOG",
+    "SLB",
+    "ACGL",
+    "CB",
+    "PGR",
+    "PODD",
+    "ADP",
+    "IEX",
+    "Q",
+    "DLR",
+    "INVH",
+    "REG",
+    "AEE",
+    "PCG"
+   ],
+   "tags": {
+    "IncreaseDecreaseInAccountsReceivable": 26
+   }
+  },
+  "Change in inventory": {
+   "pct": 57,
+   "missing": [
+    "APP",
+    "FOX",
+    "META",
+    "RDDT",
+    "ABNB",
+    "DPZ",
+    "DG",
+    "ACGL",
+    "CB",
+    "HOOD",
+    "PGR",
+    "ADP",
+    "DDOG",
+    "Q",
+    "AMT",
+    "DLR",
+    "INVH",
+    "REG",
+    "EVRG"
+   ],
+   "tags": {
+    "IncreaseDecreaseInInventories": 25
+   }
+  },
+  "AOCI": {
+   "pct": 100,
+   "missing": [],
+   "tags": {
+    "AccumulatedOtherComprehensiveIncomeLossNetOfTax": 44
+   }
+  },
+  "Preferred stock": {
+   "pct": 48,
+   "missing": [
+    "FOX",
+    "META",
+    "ABNB",
+    "LOW",
+    "RL",
+    "ADM",
+    "DG",
+    "APA",
+    "EOG",
+    "KMI",
+    "SLB",
+    "CB",
+    "PGR",
+    "COR",
+    "IDXX",
+    "AAPL",
+    "DDOG",
+    "LIN",
+    "PKG",
+    "AMT",
+    "INVH",
+    "AEE",
+    "EVRG"
+   ],
+   "tags": {
+    "PreferredStockValue": 21
+   }
+  },
+  "Shares outstanding (cover)": {
+   "pct": 82,
+   "missing": [
+    "APP",
+    "FOX",
+    "META",
+    "RDDT",
+    "ABNB",
+    "RL",
+    "HOOD",
+    "DDOG"
+   ],
+   "tags": {
+    "dei:EntityCommonStockSharesOutstanding": 36
+   }
+  }
+ }
+}

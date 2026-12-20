@@ -15,3 +15,6 @@ ui.py
 02_statement_engine/app.py
 03_fpa_engine/app.py
 requirements-dev.txt
+
+# rule book research: kept in the repo, not served by the site
+rulebook/

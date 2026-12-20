@@ -1,0 +1,477 @@
+{
+  "version": "0.1-draft",
+  "date": "2026-12-20",
+  "about": "Chart events for the morning scanner (phase 4). Run after each US close on daily bars; results ready before the next open. All prices split- and dividend-adjusted. 'Since COVID' = since 2020-03-23 (S&P 500 COVID low) unless a rule sets its own window.",
+  "defaults": {
+    "sma": "simple moving average of close",
+    "avg_vol_50": "50-day average daily volume",
+    "min_liquidity": "skip tickers with 20-day average dollar volume < $5M or price < $3 (most chart 'edges' found in research vanish in illiquid stocks, Hou, Xue & Zhang 2020)",
+    "confirm": "an event fires on the bar it happens; 'confirmed' = still true at the next close"
+  },
+  "evidence_note": "Most single-stock chart patterns have weak or decayed evidence. Grades are the same as rules.json. Scanner output must show the grade so users see 'interesting' vs 'proven'.",
+  "events": [
+    {
+      "id": "V01",
+      "name": "Volume record since COVID",
+      "group": "volume",
+      "def": "today's volume > every daily volume since 2020-03-23",
+      "params": {
+        "since": "2020-03-23"
+      },
+      "direction": "neutral (read with the day's price change)",
+      "evidence": "B",
+      "note": "Stocks with unusually high volume tended to rise over the next month (high-volume return premium, Gervais, Kaniel & Mingelgrin 2001, JF)."
+    },
+    {
+      "id": "V02",
+      "name": "Volume record (N years)",
+      "group": "volume",
+      "def": "today's volume = highest in 1y / 3y / 5y / all available",
+      "params": {
+        "windows": [
+          "252",
+          "756",
+          "1260",
+          "all"
+        ]
+      },
+      "direction": "neutral",
+      "evidence": "B",
+      "note": "Same evidence as V01.",
+      "pilot_test": "S&P 500 survivors 2005-2026: -0.20% excess over 21 days (t -0.55, 4686 events, hit 46.2%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "V03",
+      "name": "Unusual volume",
+      "group": "volume",
+      "def": "volume > 3 x avg_vol_50 (relative volume >= 3)",
+      "params": {
+        "mult": 3
+      },
+      "direction": "neutral",
+      "evidence": "B",
+      "note": "Finviz 'Unusual Volume' / TrendSpider 'Volume Rush' idea, on daily bars."
+    },
+    {
+      "id": "V04",
+      "name": "Accumulation day",
+      "group": "volume",
+      "def": "close up > 1% AND volume > 1.5 x avg_vol_50 AND close in top 25% of the day's range",
+      "params": {},
+      "direction": "bull",
+      "evidence": "D",
+      "note": "Practitioner (IBD-style) idea; no peer-reviewed test found."
+    },
+    {
+      "id": "V05",
+      "name": "Distribution day",
+      "group": "volume",
+      "def": "close down > 1% AND volume > 1.5 x avg_vol_50",
+      "params": {},
+      "direction": "bear",
+      "evidence": "D",
+      "note": "Practitioner idea."
+    },
+    {
+      "id": "M01",
+      "name": "200-day bounce",
+      "group": "moving_averages",
+      "def": "200-SMA rising (today > 20 days ago); low touched within 1% of the 200-SMA (or dipped below by < 2%) in the last 3 bars; today closes above the 200-SMA and above yesterday's high; price was > 5% above the 200-SMA within the prior 30 bars",
+      "params": {
+        "touch_pct": 1,
+        "pierce_pct": 2,
+        "lookback": 30
+      },
+      "direction": "bull",
+      "evidence": "C",
+      "note": "Common swing setup; long-run studies of MA rules (Brock, Lakonishok & LeBaron 1992) worked in old data but decayed to about zero after the 1990s.",
+      "pilot_test": "S&P 500 survivors 2005-2026: -0.34% excess over 21 days (t -5.46, 33655 events, hit 45.9%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "M02",
+      "name": "Golden cross",
+      "group": "moving_averages",
+      "def": "50-SMA crosses above 200-SMA today",
+      "params": {
+        "fast": 50,
+        "slow": 200
+      },
+      "direction": "bull",
+      "evidence": "D",
+      "note": "S&P 500 since 1950: 34 golden crosses, average 126-day return 6.4% vs 3.8% after death crosses (CXO Advisory, to 2017). Tiny sample, index not single stocks; well-known and lagging.",
+      "pilot_test": "S&P 500 survivors 2005-2026: -0.11% excess over 21 days (t -1.5, 7076 events, hit 48.3%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "M03",
+      "name": "Death cross",
+      "group": "moving_averages",
+      "def": "50-SMA crosses below 200-SMA today",
+      "params": {
+        "fast": 50,
+        "slow": 200
+      },
+      "direction": "bear",
+      "evidence": "D",
+      "note": "Index forward returns after death crosses were still positive on average (LPL; CXO). Treat as information.",
+      "pilot_test": "S&P 500 survivors 2005-2026: -0.15% excess over 21 days (t -1.51, 7206 events, hit 47.9%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "M04",
+      "name": "Reclaims 200-day",
+      "group": "moving_averages",
+      "def": "close crosses above 200-SMA after >= 20 closes below it",
+      "params": {
+        "below_days": 20
+      },
+      "direction": "bull",
+      "evidence": "C",
+      "note": "Trend-filter idea (above/below 200-day); evidence mostly for index timing."
+    },
+    {
+      "id": "M05",
+      "name": "Loses 200-day",
+      "group": "moving_averages",
+      "def": "close crosses below 200-SMA after >= 20 closes above it",
+      "params": {
+        "above_days": 20
+      },
+      "direction": "bear",
+      "evidence": "C",
+      "note": "Mirror of M04."
+    },
+    {
+      "id": "M06",
+      "name": "Pullback in uptrend",
+      "group": "moving_averages",
+      "def": "close > 200-SMA AND close < 50-SMA (TrendSpider 'Bullish SMA Pull Back')",
+      "params": {},
+      "direction": "bull",
+      "evidence": "D",
+      "note": "Pre-built TrendSpider scan definition."
+    },
+    {
+      "id": "M07",
+      "name": "50 / 200 about to cross",
+      "group": "moving_averages",
+      "def": "|50-SMA / 200-SMA - 1| < 1% and converging",
+      "params": {
+        "pct": 1
+      },
+      "direction": "neutral",
+      "evidence": "D",
+      "note": "Early warning for M02/M03 (TrendSpider 'EMA 50 within 1% of EMA 200')."
+    },
+    {
+      "id": "H01",
+      "name": "New 52-week high",
+      "group": "highs_lows",
+      "def": "close > highest close of the prior 252 bars",
+      "params": {
+        "window": 252
+      },
+      "direction": "bull",
+      "evidence": "A",
+      "note": "Nearness to the 52-week high predicted returns and explains much of momentum (George & Hwang 2004).",
+      "pilot_test": "S&P 500 survivors 2005-2026: -0.17% excess over 21 days (t -5.71, 83451 events, hit 47.7%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "H02",
+      "name": "Within 2% of 52-week high",
+      "group": "highs_lows",
+      "def": "close >= 0.98 x 52-week high",
+      "params": {
+        "pct": 2
+      },
+      "direction": "bull",
+      "evidence": "A",
+      "note": "TrendSpider pre-built scan; same evidence as H01.",
+      "pilot_test": "S&P 500 survivors: top-bottom 30% -0.65%/month (t -2.37). Biased against the signal for the same reason; not a refutation."
+    },
+    {
+      "id": "H03",
+      "name": "New all-time high",
+      "group": "highs_lows",
+      "def": "close > every prior close",
+      "params": {},
+      "direction": "bull",
+      "evidence": "B",
+      "note": "Extension of H01."
+    },
+    {
+      "id": "H04",
+      "name": "New 52-week low",
+      "group": "highs_lows",
+      "def": "close < lowest close of the prior 252 bars",
+      "params": {
+        "window": 252
+      },
+      "direction": "bear",
+      "evidence": "B",
+      "note": "Far-from-high stocks underperformed (George & Hwang 2004).",
+      "pilot_test": "S&P 500 survivors 2005-2026: +0.56% excess over 21 days (t 2.26, 18050 events, hit 51.1%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "H05",
+      "name": "Breakout from base",
+      "group": "highs_lows",
+      "def": "close > highest high of the prior 60 bars, those 60 bars ranged < 20% high-to-low, volume > 1.5 x avg_vol_50",
+      "params": {
+        "base": 60,
+        "range_pct": 20,
+        "vol_mult": 1.5
+      },
+      "direction": "bull",
+      "evidence": "C",
+      "note": "Donchian-channel / range breakout; trend-following evidence is strongest for futures, weaker for single stocks."
+    },
+    {
+      "id": "G01",
+      "name": "Gap up",
+      "group": "gaps",
+      "def": "today's low > yesterday's high AND open > yesterday's close by >= 3%",
+      "params": {
+        "pct": 3
+      },
+      "direction": "bull",
+      "evidence": "C",
+      "note": "ChartSchool gap types: common (fills fast), breakaway (out of a range, on volume, starts a trend), runaway (mid-trend), exhaustion (end of a trend, quickly filled). Classify by context.",
+      "pilot_test": "S&P 500 survivors 2005-2026: +0.76% excess over 21 days (t 3.89, 5866 events, hit 48.1%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "G02",
+      "name": "Gap down",
+      "group": "gaps",
+      "def": "today's high < yesterday's low AND open < yesterday's close by >= 3%",
+      "params": {
+        "pct": 3
+      },
+      "direction": "bear",
+      "evidence": "C",
+      "note": "Mirror of G01.",
+      "pilot_test": "S&P 500 survivors 2005-2026: +0.73% excess over 21 days (t 1.7, 6112 events, hit 48.3%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "G03",
+      "name": "Breakaway gap",
+      "group": "gaps",
+      "def": "G01/G02 that also breaks the prior 40-bar range, with volume > 2 x avg_vol_50",
+      "params": {
+        "range": 40,
+        "vol_mult": 2
+      },
+      "direction": "by gap",
+      "evidence": "C",
+      "note": "ChartSchool: breakaway gaps often start a new trend; don't assume they fill."
+    },
+    {
+      "id": "G04",
+      "name": "Earnings gap",
+      "group": "gaps",
+      "def": "G01/G02 within 1 trading day of an earnings release (8-K Item 2.02)",
+      "params": {},
+      "direction": "by gap",
+      "evidence": "B",
+      "note": "Prices kept drifting in the direction of the earnings surprise (post-earnings drift, Bernard & Thomas 1989); much weaker in recent decades."
+    },
+    {
+      "id": "G05",
+      "name": "Gap filled",
+      "group": "gaps",
+      "def": "price returns to yesterday's close level of a gap made in the last 10 bars",
+      "params": {
+        "within": 10
+      },
+      "direction": "against gap",
+      "evidence": "D",
+      "note": "Common and exhaustion gaps fill; breakaway gaps often don't."
+    },
+    {
+      "id": "P01",
+      "name": "Bull flag",
+      "group": "patterns",
+      "def": "pole: rise >= 15% in <= 15 bars; flag: 5-20 bars, drifts sideways/down, retraces <= 50% of the pole, volume lower than in the pole; trigger: close above the flag's upper line",
+      "params": {
+        "pole_pct": 15,
+        "pole_bars": 15,
+        "flag_min": 5,
+        "flag_max": 20,
+        "max_retrace": 0.5
+      },
+      "direction": "bull",
+      "evidence": "D",
+      "note": "Bulkowski: flags fail to rise even 5% about 44% of the time, average rise about 9% (his site, updated 2020; page blocked to us, numbers from search snippet)."
+    },
+    {
+      "id": "P02",
+      "name": "High and tight flag",
+      "group": "patterns",
+      "def": "price up >= 90% in <= 40 bars, then a flag that declines <= 25%; trigger: close above the flag high",
+      "params": {
+        "pole_pct": 90,
+        "pole_bars": 40,
+        "max_drop": 25
+      },
+      "direction": "bull",
+      "evidence": "D",
+      "note": "Bulkowski's updated study: about 15% fail, average rise about 39% (1,028 trades) vs 69% in his older book. Secondary sources only."
+    },
+    {
+      "id": "P03",
+      "name": "Bollinger squeeze",
+      "group": "patterns",
+      "def": "BandWidth (20,2) = (upper - lower) / middle at its lowest of 126 bars (six months), or < 4% of price; trigger: close outside a band",
+      "params": {
+        "n": 20,
+        "k": 2,
+        "lookback": 126,
+        "bw_pct": 4
+      },
+      "direction": "by break",
+      "evidence": "D",
+      "note": "ChartSchool: BandWidth near the low of its six-month range; narrow = < 4% of price; unconfirmed breaks often fail.",
+      "pilot_test": "S&P 500 survivors 2005-2026: -0.20% excess over 21 days (t -1.4, 8308 events, hit 47.3%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "P04",
+      "name": "Double bottom / top",
+      "group": "patterns",
+      "def": "two lows (highs) within 3% of each other, 15-60 bars apart, middle peak (trough) >= 10% away; trigger: close beyond the middle point",
+      "params": {
+        "tol_pct": 3,
+        "min_gap": 15,
+        "max_gap": 60,
+        "depth": 10
+      },
+      "direction": "by pattern",
+      "evidence": "D",
+      "note": "Finviz pattern. Lo, Mamaysky & Wang (2000) found some patterns add modest information, not reliable profits."
+    },
+    {
+      "id": "P05",
+      "name": "Channel / wedge / triangle",
+      "group": "patterns",
+      "def": "fit lines through the last 3+ swing highs and lows (pivot = bar higher/lower than 5 bars each side); classify by slopes; trigger on close outside",
+      "params": {
+        "pivot": 5
+      },
+      "direction": "by break",
+      "evidence": "D",
+      "note": "Finviz 'Channel Up', 'Wedge', 'Triangle'; TrendSpider has about 60 pattern scans."
+    },
+    {
+      "id": "O01",
+      "name": "RSI oversold / overbought",
+      "group": "oscillators",
+      "def": "RSI(14, Wilder) crosses below 30 / above 70",
+      "params": {
+        "n": 14,
+        "low": 30,
+        "high": 70
+      },
+      "direction": "contrarian",
+      "evidence": "D",
+      "note": "Wilder 1978 defaults (ChartSchool). In strong trends RSI can stay extreme for long.",
+      "pilot_test": "S&P 500 survivors 2005-2026: -0.12% excess over 21 days (t 0.03, 25040 events, hit 47.6%). Survivorship-biased: see RULEBOOK 7."
+    },
+    {
+      "id": "O02",
+      "name": "MACD cross",
+      "group": "oscillators",
+      "def": "MACD(12,26) line crosses its 9-day EMA signal line",
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal": 9
+      },
+      "direction": "by cross",
+      "evidence": "D",
+      "note": "Gerald Appel; ChartSchool defaults. TrendSpider 'Recent MACD Bull/Bear Cross'."
+    },
+    {
+      "id": "O03",
+      "name": "Short-term reversal",
+      "group": "oscillators",
+      "def": "bottom 10% of 1-month returns in the universe",
+      "params": {
+        "window": 21
+      },
+      "direction": "bull (1 month)",
+      "evidence": "B",
+      "note": "One-month losers tended to bounce (Jegadeesh 1990; Lehmann 1990); strongest in illiquid stocks, costly to trade."
+    },
+    {
+      "id": "R01",
+      "name": "Momentum leader",
+      "group": "relative",
+      "def": "12-1 month return in top 10% of the universe",
+      "params": {
+        "top": 0.1
+      },
+      "direction": "bull",
+      "evidence": "A",
+      "note": "Jegadeesh & Titman 1993; replicated widely, 30 years out of sample; suffers sharp crashes after market rebounds.",
+      "pilot_test": "S&P 500 survivors: top-bottom decile -0.02%/month (t -0.04); crash -54.3% in 2009-03-31. Biased against momentum (losers that survived recovered)."
+    },
+    {
+      "id": "R02",
+      "name": "Relative strength new high",
+      "group": "relative",
+      "def": "ratio stock / SPY at a 52-week high",
+      "params": {
+        "window": 252
+      },
+      "direction": "bull",
+      "evidence": "C",
+      "note": "Leadership vs the market; overlaps R01 and H01."
+    },
+    {
+      "id": "R03",
+      "name": "Outlier move",
+      "group": "relative",
+      "def": "|daily return| > 4 x its 60-day standard deviation",
+      "params": {
+        "sigma": 4,
+        "window": 60
+      },
+      "direction": "by move",
+      "evidence": "C",
+      "note": "Something happened: link to that day's 8-K or news."
+    },
+    {
+      "id": "F01",
+      "name": "Insider cluster buy",
+      "group": "flows",
+      "def": ">= 2 insiders filed Form 4 open-market purchases (code P) in 10 days",
+      "params": {
+        "min_insiders": 2,
+        "days": 10
+      },
+      "direction": "bull",
+      "evidence": "A",
+      "note": "Opportunistic insider buys earned about 82 bp a month (Cohen, Malloy & Pomorski 2012)."
+    },
+    {
+      "id": "F02",
+      "name": "New activist",
+      "group": "flows",
+      "def": "Schedule 13D filed",
+      "params": {},
+      "direction": "bull",
+      "evidence": "B",
+      "note": "Activist entry usually lifts the price on announcement."
+    },
+    {
+      "id": "F03",
+      "name": "Short interest jump",
+      "group": "flows",
+      "def": "short interest up > 30% between two bi-monthly reports",
+      "params": {
+        "pct": 30
+      },
+      "direction": "bear",
+      "evidence": "B",
+      "note": "Short sellers are informed on average (Boehmer, Jones & Zhang 2008)."
+    }
+  ],
+  "pilot_note": "rulebook/event_test.py, 2026-12-20: daily event study on 499 current S&P 500 members, 2005-2026, excess vs equal-weight member average. Current members only => bearish events biased up, bullish events biased down. No event showed more than ~1% excess at 21 days. Scanner events are 'what happened' alerts, not buy/sell signals. Grades stay literature-based until phase 6 runs on survivorship-free prices (delisted names: Norgate / Sharadar / EODHD, all paid)."
+}

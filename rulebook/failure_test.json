@@ -1,0 +1,1000 @@
+{
+ "cases": [
+  {
+   "name": "Whiting Petroleum",
+   "chapter11": "2020-04-01",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-12-31",
+   "altman_z2": -0.0254,
+   "piotroski_f": 2,
+   "debt_to_ebitda": 3.3768,
+   "interest_coverage": 0.0663,
+   "op_margin": 0.0081,
+   "fcf_margin": 0.4808,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D04 EBIT/interest < 1.5x",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Frontier Communications",
+   "chapter11": "2020-04-14",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-12-31",
+   "altman_z2": -3.5941,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": -3.1746,
+   "op_margin": -0.6297,
+   "fcf_margin": 0.0364,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Diamond Offshore",
+   "chapter11": "2020-04-26",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-12-31",
+   "altman_z2": 1.9642,
+   "piotroski_f": 3,
+   "debt_to_ebitda": null,
+   "interest_coverage": -2.2985,
+   "op_margin": -0.2879,
+   "fcf_margin": -0.3233,
+   "rules_fired": [
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Intelsat",
+   "chapter11": "2020-05-13",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-12-31",
+   "altman_z2": -1.8952,
+   "piotroski_f": 3,
+   "debt_to_ebitda": 13.8184,
+   "interest_coverage": null,
+   "op_margin": 0.1885,
+   "fcf_margin": 0.0125,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "J.C. Penney",
+   "chapter11": "2020-05-15",
+   "fiscal_year_used": "FY2020",
+   "year_end": "2020-02-01",
+   "altman_z2": -0.7295,
+   "piotroski_f": 4,
+   "debt_to_ebitda": 6.9422,
+   "interest_coverage": -0.0273,
+   "op_margin": -0.0007,
+   "fcf_margin": 0.0107,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Hertz",
+   "chapter11": "2020-05-22",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-12-31",
+   "altman_z2": null,
+   "piotroski_f": null,
+   "debt_to_ebitda": 29.0139,
+   "interest_coverage": null,
+   "op_margin": 0.0013,
+   "fcf_margin": 0.2966,
+   "rules_fired": [
+    "D01 debt/EBITDA > 5x or EBITDA <= 0"
+   ]
+  },
+  {
+   "name": "Chesapeake Energy",
+   "chapter11": "2020-06-28",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-12-31",
+   "altman_z2": -2.9505,
+   "piotroski_f": 2,
+   "debt_to_ebitda": 4.2356,
+   "interest_coverage": -0.0476,
+   "op_margin": -0.0036,
+   "fcf_margin": 0.0207,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Mallinckrodt",
+   "chapter11": "2020-10-12",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-12-27",
+   "altman_z2": -1.3215,
+   "piotroski_f": 5,
+   "debt_to_ebitda": null,
+   "interest_coverage": -5.8971,
+   "op_margin": -0.5762,
+   "fcf_margin": 0.1929,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking"
+   ]
+  },
+  {
+   "name": "Revlon",
+   "chapter11": "2022-06-15",
+   "fiscal_year_used": "FY2021",
+   "year_end": "2021-12-31",
+   "altman_z2": -3.3152,
+   "piotroski_f": 5,
+   "debt_to_ebitda": 15.0433,
+   "interest_coverage": null,
+   "op_margin": 0.0496,
+   "fcf_margin": -0.0121,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Endo International",
+   "chapter11": "2022-08-16",
+   "fiscal_year_used": "FY2021",
+   "year_end": "2021-12-31",
+   "altman_z2": -3.0183,
+   "piotroski_f": 5,
+   "debt_to_ebitda": 17.446,
+   "interest_coverage": 0.028,
+   "op_margin": 0.0053,
+   "fcf_margin": 0.1113,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Party City",
+   "chapter11": "2023-01-17",
+   "fiscal_year_used": "FY2021",
+   "year_end": "2021-12-31",
+   "altman_z2": -0.1342,
+   "piotroski_f": 6,
+   "debt_to_ebitda": 9.0026,
+   "interest_coverage": 0.9703,
+   "op_margin": 0.039,
+   "fcf_margin": -0.0126,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x"
+   ]
+  },
+  {
+   "name": "Bed Bath & Beyond",
+   "chapter11": "2023-04-23",
+   "fiscal_year_used": "FY2022",
+   "year_end": "2022-02-26",
+   "altman_z2": 6.0137,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": null,
+   "op_margin": -0.0518,
+   "fcf_margin": -0.0427,
+   "rules_fired": [
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "SmileDirectClub",
+   "chapter11": "2023-09-29",
+   "fiscal_year_used": "FY2022",
+   "year_end": "2022-12-31",
+   "altman_z2": -3.8827,
+   "piotroski_f": 1,
+   "debt_to_ebitda": null,
+   "interest_coverage": null,
+   "op_margin": -0.5568,
+   "fcf_margin": -0.4465,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Rite Aid",
+   "chapter11": "2023-10-15",
+   "fiscal_year_used": "FY2023",
+   "year_end": "2023-03-04",
+   "altman_z2": -2.8505,
+   "piotroski_f": 3,
+   "debt_to_ebitda": null,
+   "interest_coverage": -2.2338,
+   "op_margin": -0.0208,
+   "fcf_margin": -0.0111,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "WeWork",
+   "chapter11": "2023-11-06",
+   "fiscal_year_used": "FY2022",
+   "year_end": "2022-12-31",
+   "altman_z2": -4.2989,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": -3.1008,
+   "op_margin": -0.725,
+   "fcf_margin": -0.4703,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "JOANN",
+   "chapter11": "2024-03-18",
+   "fiscal_year_used": "FY2023",
+   "year_end": "2023-01-28",
+   "altman_z2": -0.5966,
+   "piotroski_f": 3,
+   "debt_to_ebitda": null,
+   "interest_coverage": -3.2594,
+   "op_margin": -0.0941,
+   "fcf_margin": -0.0776,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Express",
+   "chapter11": "2024-04-22",
+   "fiscal_year_used": "FY2024",
+   "year_end": "2024-02-03",
+   "altman_z2": -0.9356,
+   "piotroski_f": 1,
+   "debt_to_ebitda": null,
+   "interest_coverage": null,
+   "op_margin": -0.0873,
+   "fcf_margin": -0.0447,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Big Lots",
+   "chapter11": "2024-09-09",
+   "fiscal_year_used": "FY2024",
+   "year_end": "2024-02-03",
+   "altman_z2": 2.5152,
+   "piotroski_f": 2,
+   "debt_to_ebitda": null,
+   "interest_coverage": -8.6545,
+   "op_margin": -0.082,
+   "fcf_margin": -0.0667,
+   "rules_fired": [
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Tupperware",
+   "chapter11": "2024-09-17",
+   "fiscal_year_used": "FY2022",
+   "year_end": "2022-12-31",
+   "altman_z2": -1.3125,
+   "piotroski_f": 2,
+   "debt_to_ebitda": 11.7061,
+   "interest_coverage": 0.5799,
+   "op_margin": 0.0181,
+   "fcf_margin": -0.0505,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Spirit Airlines",
+   "chapter11": "2024-11-18",
+   "fiscal_year_used": "FY2023",
+   "year_end": "2023-12-31",
+   "altman_z2": -0.3014,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": -2.9302,
+   "op_margin": -0.0924,
+   "fcf_margin": -0.1084,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Walter Energy",
+   "chapter11": "2015-07-15",
+   "fiscal_year_used": "FY2014",
+   "year_end": "2014-12-31",
+   "altman_z2": -0.3803,
+   "piotroski_f": null,
+   "debt_to_ebitda": null,
+   "interest_coverage": -1.0373,
+   "op_margin": -0.2181,
+   "fcf_margin": -0.1653,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking"
+   ]
+  },
+  {
+   "name": "Alpha Natural Resources",
+   "chapter11": "2015-08-03",
+   "fiscal_year_used": "FY2011",
+   "year_end": "2011-12-31",
+   "altman_z2": 0.7954,
+   "piotroski_f": 4,
+   "debt_to_ebitda": 19.5722,
+   "interest_coverage": -4.3626,
+   "op_margin": -0.0871,
+   "fcf_margin": 0.0222,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Arch Coal",
+   "chapter11": "2016-01-11",
+   "fiscal_year_used": "FY2014",
+   "year_end": "2014-12-31",
+   "altman_z2": 0.4212,
+   "piotroski_f": 3,
+   "debt_to_ebitda": 19.1681,
+   "interest_coverage": -0.3825,
+   "op_margin": -0.2444,
+   "fcf_margin": -0.2956,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Peabody Energy",
+   "chapter11": "2016-04-13",
+   "fiscal_year_used": "FY2015",
+   "year_end": "2015-12-31",
+   "altman_z2": -4.2265,
+   "piotroski_f": 1,
+   "debt_to_ebitda": null,
+   "interest_coverage": -3.1474,
+   "op_margin": -0.2611,
+   "fcf_margin": -0.0252,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Ultra Petroleum",
+   "error": "only 0 usable years before 2016-04-29",
+   "cols": [
+    "FY2016",
+    "FY2017",
+    "FY2018",
+    "FY2019"
+   ]
+  },
+  {
+   "name": "Aeropostale",
+   "chapter11": "2016-05-04",
+   "fiscal_year_used": "FY2016",
+   "year_end": "2016-01-30",
+   "altman_z2": -4.0887,
+   "piotroski_f": 5,
+   "debt_to_ebitda": null,
+   "interest_coverage": null,
+   "op_margin": -0.0792,
+   "fcf_margin": -0.0559,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Linn Energy",
+   "chapter11": "2016-05-11",
+   "fiscal_year_used": "FY2015",
+   "year_end": "2015-12-31",
+   "altman_z2": -5.8762,
+   "piotroski_f": 3,
+   "debt_to_ebitda": null,
+   "interest_coverage": -7.1432,
+   "op_margin": -1.4183,
+   "fcf_margin": 0.5386,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Penn Virginia",
+   "chapter11": "2016-05-12",
+   "fiscal_year_used": "FY2015",
+   "year_end": "2015-12-31",
+   "altman_z2": -49.1337,
+   "piotroski_f": 2,
+   "debt_to_ebitda": null,
+   "interest_coverage": -17.2075,
+   "op_margin": -5.1263,
+   "fcf_margin": -0.6604,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Breitburn Energy",
+   "chapter11": "2016-05-15",
+   "fiscal_year_used": "FY2015",
+   "year_end": "2015-12-31",
+   "altman_z2": null,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": -11.7057,
+   "op_margin": -2.1435,
+   "fcf_margin": 0.3775,
+   "rules_fired": [
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "SandRidge Energy",
+   "chapter11": "2016-05-16",
+   "fiscal_year_used": "FY2015",
+   "year_end": "2015-12-31",
+   "altman_z2": -18.3331,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": -14.4442,
+   "op_margin": -6.0396,
+   "fcf_margin": -0.6578,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Gymboree",
+   "chapter11": "2017-06-11",
+   "fiscal_year_used": "FY2016",
+   "year_end": "2016-01-30",
+   "altman_z2": -2.3934,
+   "piotroski_f": null,
+   "debt_to_ebitda": 15.5073,
+   "interest_coverage": 0.2994,
+   "op_margin": 0.0213,
+   "fcf_margin": 0.0064,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Cumulus Media",
+   "error": "only 0 usable years before 2017-11-29",
+   "cols": [
+    "FY2019",
+    "FY2020",
+    "FY2021",
+    "FY2022",
+    "FY2023",
+    "FY2024",
+    "FY2025"
+   ]
+  },
+  {
+   "name": "Cenveo",
+   "chapter11": "2018-02-02",
+   "fiscal_year_used": "FY2016",
+   "year_end": "2016-12-31",
+   "altman_z2": -2.4686,
+   "piotroski_f": 6,
+   "debt_to_ebitda": 8.2662,
+   "interest_coverage": 0.8866,
+   "op_margin": 2.5857,
+   "fcf_margin": -0.0771,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "iHeartMedia",
+   "chapter11": "2018-03-14",
+   "fiscal_year_used": "FY2016",
+   "year_end": "2016-12-31",
+   "altman_z2": -2.5044,
+   "piotroski_f": 5,
+   "debt_to_ebitda": 9.5416,
+   "interest_coverage": 0.8103,
+   "op_margin": 0.2398,
+   "fcf_margin": -0.0529,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Westmoreland Coal",
+   "chapter11": "2018-10-09",
+   "fiscal_year_used": "FY2017",
+   "year_end": "2017-12-31",
+   "altman_z2": -4.5132,
+   "piotroski_f": null,
+   "debt_to_ebitda": 6.5417,
+   "interest_coverage": 0.3305,
+   "op_margin": 0.0283,
+   "fcf_margin": 0.0572,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "G01 revenue shrinking",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Sears Holdings",
+   "chapter11": "2018-10-15",
+   "fiscal_year_used": "FY2018",
+   "year_end": "2018-02-03",
+   "altman_z2": -4.3866,
+   "piotroski_f": 2,
+   "debt_to_ebitda": null,
+   "interest_coverage": -0.7978,
+   "op_margin": -0.0257,
+   "fcf_margin": -0.1151,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "PG&E",
+   "chapter11": "2019-01-29",
+   "fiscal_year_used": "FY2017",
+   "year_end": "2017-12-31",
+   "altman_z2": 0.935,
+   "piotroski_f": 6,
+   "debt_to_ebitda": 6.5849,
+   "interest_coverage": 3.2714,
+   "op_margin": 0.1695,
+   "fcf_margin": 0.0196,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "G01 revenue shrinking"
+   ]
+  },
+  {
+   "name": "Windstream",
+   "chapter11": "2019-02-25",
+   "fiscal_year_used": "FY2017",
+   "year_end": "2017-12-31",
+   "altman_z2": -2.1742,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": -1.817,
+   "op_margin": -0.2718,
+   "fcf_margin": 0.0113,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Weatherford",
+   "chapter11": "2019-07-01",
+   "fiscal_year_used": "FY2018",
+   "year_end": "2018-12-31",
+   "altman_z2": -5.6385,
+   "piotroski_f": 2,
+   "debt_to_ebitda": null,
+   "interest_coverage": null,
+   "op_margin": -0.3628,
+   "fcf_margin": -0.0745,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "M07 operating loss",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Sanchez Energy",
+   "chapter11": "2019-08-11",
+   "fiscal_year_used": "FY2018",
+   "year_end": "2018-12-31",
+   "altman_z2": -1.5063,
+   "piotroski_f": 7,
+   "debt_to_ebitda": 4.3133,
+   "interest_coverage": 1.647,
+   "op_margin": 0.2772,
+   "fcf_margin": 0.2517,
+   "rules_fired": [
+    "S03 Altman grey/distress (amber+)",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Fred's",
+   "chapter11": "2019-09-09",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-02-02",
+   "altman_z2": 0.5953,
+   "piotroski_f": 3,
+   "debt_to_ebitda": null,
+   "interest_coverage": -17.0888,
+   "op_margin": -0.1019,
+   "fcf_margin": -0.0792,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "EP Energy",
+   "chapter11": "2019-10-03",
+   "fiscal_year_used": "FY2018",
+   "year_end": "2018-12-31",
+   "altman_z2": -4.5928,
+   "piotroski_f": null,
+   "debt_to_ebitda": null,
+   "interest_coverage": -1.9589,
+   "op_margin": -0.54,
+   "fcf_margin": 0.3187,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "D08 negative equity"
+   ]
+  },
+  {
+   "name": "Destination Maternity",
+   "chapter11": "2019-10-21",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-02-02",
+   "altman_z2": -1.4744,
+   "piotroski_f": 3,
+   "debt_to_ebitda": 4.5081,
+   "interest_coverage": -1.9876,
+   "op_margin": -0.025,
+   "fcf_margin": -0.0167,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Dean Foods",
+   "chapter11": "2019-11-12",
+   "fiscal_year_used": "FY2018",
+   "year_end": "2018-12-31",
+   "altman_z2": -0.5714,
+   "piotroski_f": 4,
+   "debt_to_ebitda": null,
+   "interest_coverage": -5.5843,
+   "op_margin": -0.0406,
+   "fcf_margin": 0.0048,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Approach Resources",
+   "chapter11": "2019-11-18",
+   "fiscal_year_used": "FY2018",
+   "year_end": "2018-12-31",
+   "altman_z2": 0.7587,
+   "piotroski_f": 6,
+   "debt_to_ebitda": 6.146,
+   "interest_coverage": 0.0481,
+   "op_margin": 0.0106,
+   "fcf_margin": 0.3047,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x"
+   ]
+  },
+  {
+   "name": "McDermott",
+   "chapter11": "2020-01-21",
+   "fiscal_year_used": "FY2018",
+   "year_end": "2018-12-31",
+   "altman_z2": -3.2678,
+   "piotroski_f": 2,
+   "debt_to_ebitda": null,
+   "interest_coverage": null,
+   "op_margin": -0.3365,
+   "fcf_margin": -0.0234,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "M07 operating loss",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Pier 1 Imports",
+   "chapter11": "2020-02-17",
+   "fiscal_year_used": "FY2019",
+   "year_end": "2019-03-02",
+   "altman_z2": 2.9343,
+   "piotroski_f": 1,
+   "debt_to_ebitda": null,
+   "interest_coverage": null,
+   "op_margin": -0.1211,
+   "fcf_margin": -0.0871,
+   "rules_fired": [
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4"
+   ]
+  },
+  {
+   "name": "Pyxus",
+   "chapter11": "2020-06-15",
+   "fiscal_year_used": "FY2020",
+   "year_end": "2020-03-31",
+   "altman_z2": 0.6574,
+   "piotroski_f": 1,
+   "debt_to_ebitda": 61.5022,
+   "interest_coverage": -0.085,
+   "op_margin": -0.0076,
+   "fcf_margin": -0.2748,
+   "rules_fired": [
+    "S03 Altman distress + stress (red)",
+    "S03 Altman grey/distress (amber+)",
+    "D01 debt/EBITDA > 5x or EBITDA <= 0",
+    "D04 EBIT/interest < 1.5x",
+    "M07 operating loss",
+    "G01 revenue shrinking",
+    "S02 Piotroski <= 2",
+    "S02b Piotroski <= 4",
+    "D08 negative equity"
+   ]
+  }
+ ],
+ "tested": 46,
+ "summary": {
+  "S03 Altman distress + stress (red)": {
+   "bankrupt_hit_pct": 84.8,
+   "n": 46
+  },
+  "S03 Altman grey/distress (amber+)": {
+   "bankrupt_hit_pct": 91.3,
+   "n": 46
+  },
+  "D01 debt/EBITDA > 5x or EBITDA <= 0": {
+   "bankrupt_hit_pct": 89.1,
+   "n": 46
+  },
+  "D04 EBIT/interest < 1.5x": {
+   "bankrupt_hit_pct": 73.9,
+   "n": 46
+  },
+  "M07 operating loss": {
+   "bankrupt_hit_pct": 69.6,
+   "n": 46
+  },
+  "G01 revenue shrinking": {
+   "bankrupt_hit_pct": 65.2,
+   "n": 46
+  },
+  "S02 Piotroski <= 2": {
+   "bankrupt_hit_pct": 28.3,
+   "n": 46
+  },
+  "S02b Piotroski <= 4": {
+   "bankrupt_hit_pct": 67.4,
+   "n": 46
+  },
+  "D08 negative equity": {
+   "bankrupt_hit_pct": 47.8,
+   "n": 46
+  }
+ },
+ "any_distress_red_pct": 97.8,
+ "sp500_false_alarm_reference": {
+  "S03 red": 3.9,
+  "D01 red": 7.7,
+  "D04 red": 5.7
+ }
+}
