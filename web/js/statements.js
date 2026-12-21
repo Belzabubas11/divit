@@ -59,7 +59,9 @@
 
   function paint(out, d) {
     const yrs = d.years, L = yrs[yrs.length - 1], P = yrs[yrs.length - 2];
-    const s = (row, y) => d.statements.data[d.statements.index.indexOf(row)][yrs.indexOf(y)];
+    const U = d.unverified || {};                 // values that failed an accounting check: never shown
+    const bad = (row, y) => (U[row] || []).includes(y);
+    const s = (row, y) => bad(row, y) ? NaN : d.statements.data[d.statements.index.indexOf(row)][yrs.indexOf(y)];
     const r = (row, y = L) => d.ratios.data[d.ratios.index.indexOf(row)][yrs.indexOf(y)];
     const fz = d.piotroski[L], z = d.altman_z[L];
     const zone = z == null ? "—" : z > 3 ? "safe" : z > 1.8 ? "grey zone" : "distress";
@@ -212,7 +214,7 @@
     } else if (S.tab === "statements") {
       const big = Math.max(...d.statements.data.flat().map(Math.abs)) > 1e6;
       el.innerHTML = `<table class="tbl"><tr><th>Line item</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr>
-        ${d.statements.index.map((k, i) => `<tr class="${["Revenue", "Net Income", "Total Assets", "Operating Cash Flow"].includes(k) ? "strong" : ""}"><td>${k}</td>${d.statements.data[i].map(v => `<td>${big ? F.big(v, "") : F.n(v, 1)}</td>`).join("")}</tr>`).join("")}</table>`;
+        ${d.statements.index.map((k, i) => `<tr class="${["Revenue", "Net Income", "Total Assets", "Operating Cash Flow"].includes(k) ? "strong" : ""}"><td>${k}</td>${d.statements.data[i].map((v, j) => (d.unverified?.[k] || []).includes(yrs[j]) ? `<td title="Failed an accounting check: not shown">⚠ —</td>` : `<td>${big ? F.big(v, "") : F.n(v, 1)}</td>`).join("")}</tr>`).join("")}</table>`;
     } else {
       el.innerHTML = `<table class="tbl"><tr><th>Rule</th><th style="text-align:left">Fires when</th></tr>${d.rules.map(([n, w]) => `<tr><td>${n}</td><td style="text-align:left;font-family:var(--sans)">${w}</td></tr>`).join("")}</table>
         <p class="note">Rules are heuristics, not verdicts — a flag tells you which note in the annual report to read next.</p>`;
@@ -229,6 +231,7 @@
   if (k && k < 1) out.push(` One quoted share (ADR) = ${Math.round(1 / k)} shares in the statements, so the price is divided by ${Math.round(1 / k)}.`);
   const moved = Object.entries(m.price_dates || {}).filter(([c, d]) => d && m.ends && m.ends[c] && d !== m.ends[c]);
   if (moved.length) out.push(` No period-end share count is filed for ${moved.map(([c]) => c).join(", ")}: the cover-page count is used with the close on its date (${moved.map(([c, d]) => d).join(", ")}).`);
+  if (m.share_drift) out.push(` Today's share count (Yahoo market cap ÷ price) is ${m.share_drift > 0 ? "+" : ""}${(m.share_drift * 100).toFixed(0)}% vs the last filed count: shares were issued or bought back since, so past market caps use the count filed for each period.`);
   if (!k) out.push(" Price-based metrics are left out: today's market cap does not match the price × filed share count by a whole share-class or ADR ratio.");
   return out.join("");
 }
@@ -256,6 +259,15 @@ function fmtM(row, v, group) {
     const up = b > a, good = row.better === "higher" ? up : !up;
     return `<span class="${good ? "up" : "down"}">${up ? "▲" : "▼"}</span>`;
   }
+  // accounting checks (assets = liabilities + equity, quarters add up to the year, EPS x shares = net income...)
+  function checksNote(c) {
+    if (!c || c.tests == null) return "";
+    const f = c.failed || [], w = c.warned || [];
+    const head = f.length ? `<b style="color:var(--muted)">⚠ ${f.length} of ${c.tests.toLocaleString()} accounting checks failed:</b> those values are not shown (blank) rather than risk a wrong number.`
+      : `✓ All ${c.tests.toLocaleString()} accounting checks passed (assets = liabilities + equity, quarters add up to the year, EPS × diluted shares = net income, no part bigger than its whole).`;
+    const items = [...f, ...w].map(r => `<li>${r.period}: ${esc(r.detail)}${r.status === "warn" ? " (unusual, shown)" : ""}</li>`).join("");
+    return `<p class="note" title="${esc(Object.entries(c.legend || {}).map(([k, v]) => k + ": " + v).join("\n"))}">${head}</p>${items ? `<ul class="note" style="margin:4px 0 0 18px">${items}</ul>` : ""}`;
+  }
   const esc = t => String(t || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   function metricsPaint(box, m) {
     const cols = m.columns, L = cols[cols.length - 1];
@@ -264,7 +276,7 @@ function fmtM(row, v, group) {
         <span class="sub mono">${m.counts.shown} of ${m.counts.total} rule-book metrics · ${cols[0]} – ${L}${m.price_date ? ` · prices ${m.price_date}` : ""}</span>
         <span class="right"><input class="input" id="mq" placeholder="Search a metric" value="${esc(S.mq)}" style="width:200px"></span></div>
       <div id="mgrp" style="margin-bottom:14px"></div><div id="mbody"></div>
-      <p class="note">Each fiscal year comes from the 10-K. ${L.startsWith("TTM") ? `${L} = the last four quarters (10-Q / 10-K), balance sheet at the latest quarter end. ` : ""}Valuation columns use the closing price on each period end (the latest: today's close); market cap = that price × shares outstanding on the same date (today: Yahoo, all share classes); P/E = price ÷ diluted EPS as filed (TTM: the last four quarters added up; where no EPS is in the data: market cap ÷ net income).${pxNote(m)}${MCUR !== "USD" ? ` Amounts in ${MCUR}, the currency of the statements (the share price is converted at that day's exchange rate).` : ""} ▲▼ = latest vs the period before, green when that is better. Hover a name for its formula.</p>`;
+      <p class="note">Each fiscal year comes from the 10-K. ${L.startsWith("TTM") ? `${L} = the last four quarters (10-Q / 10-K), balance sheet at the latest quarter end. ` : ""}Valuation columns use the closing price on each period end (the latest: today's close); market cap = that price × shares outstanding on the same date (today: Yahoo, all share classes); P/E = price ÷ diluted EPS as filed (TTM: the last four quarters added up; where no EPS is in the data: market cap ÷ net income).${pxNote(m)}${MCUR !== "USD" ? ` Amounts in ${MCUR}, the currency of the statements (the share price is converted at that day's exchange rate).` : ""} ▲▼ = latest vs the period before, green when that is better. Hover a name for its formula.</p>${checksNote(m.checks)}`;
     UI.seg(UI.$("#mgrp", box), [["all", "All"], ...m.groups.map(g => [g.id, g.name])], S.mgroup, v => { S.mgroup = v; body(); });
     UI.$("#mq", box).addEventListener("input", UI.debounce(e => { S.mq = e.target.value; body(); }, 150));
     function body() {

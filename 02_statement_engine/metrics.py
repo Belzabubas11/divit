@@ -77,9 +77,10 @@ def _cols(df):
             if not k.startswith("_"):
                 d[k] = vals.get(c)
         d["Short-term Investments"] = inv.get(c, d.get("Short-term Investments"))
-        for r, cs in (df.attrs.get("filled", {}) or {}).items():    # copied from the nearest period: not reported
-            if c in cs:
-                d[r] = None
+        for key in ("filled", "unverified"):     # copied from the nearest period / failed an accounting check
+            for r, cs in (df.attrs.get(key, {}) or {}).items():
+                if c in cs:
+                    d[r] = None
         out[c] = d
     return out
 
@@ -101,8 +102,8 @@ def _ttm(q):
             vals = [data[c].get(k) for c in sel]
             if k in flows:
                 d[k] = sum(vals) if all(v is not None for v in vals) else None
-            elif k == "Shares":
-                d[k] = float(np.mean([v for v in vals if v])) if any(vals) else None
+            elif k == "Shares":                      # average of the 4 quarters' filed counts, all 4 needed
+                d[k] = float(np.mean(vals)) if all(vals) else None
             else:
                 d[k] = last.get(k)
         return d
@@ -594,13 +595,24 @@ def analyse(annual, quarterly=None, hist=None, bench=None, market_cap=None, fx=N
     so_last, k = data[latest].get("Shares Outstanding"), None
     if not so_last:          # only to find the whole ratio below: the newest filed count of any period will do
         so_last = next((data[c].get("Shares Outstanding") for c in reversed(order) if data[c].get("Shares Outstanding")), None)
+    # a ratio other than 1 exists only for ADRs (quoted in another currency, or statements from Yahoo for a foreign
+    # filer) and companies with several share classes (cover page). A single-class company whose ratio is off has
+    # issued or bought back shares since its last filing (Transocean 2026: x2 after a merger): its ratio stays 1 and
+    # past market caps use the counts filed for each period; today's uses Yahoo's (all shares now).
+    structural = fx is not None or (annual.attrs.get("extras") or {}).get("_multi_class") \
+        or not str(annual.attrs.get("source", "")).startswith("SEC")
+    drift = None
     if px_now and market_cap and so_last and fx_now:
         r = market_cap / (px_now * so_last)
-        # whole ratios that exist: 1 share, ADRs (2, 3, 4, 5, 8, 10, 20...), Berkshire A = 1,500 B
-        nice = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100, 1500]
-        cands = [float(n) for n in nice] + [1.0 / n for n in nice[1:]]
-        best = min(cands, key=lambda q: abs(r / q - 1))
-        k = best if abs(r / best - 1) < 0.03 else None
+        if structural:
+            # whole ratios that exist: 1 share, ADRs (2, 3, 4, 5, 8, 10, 20...), Berkshire A = 1,500 B
+            nice = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100, 1500]
+            cands = [float(n) for n in nice] + [1.0 / n for n in nice[1:]]
+            best = min(cands, key=lambda q: abs(r / q - 1))
+            k = best if abs(r / best - 1) < 0.03 else None
+        elif 1 / 3 <= r <= 3:            # beyond 3x it is more likely a unit error than real issuance: no prices
+            k = 1.0
+            drift = r - 1 if abs(r - 1) >= 0.03 else None
     for c in order:
         price = None
         if k and c == latest:
@@ -645,7 +657,7 @@ def analyse(annual, quarterly=None, hist=None, bench=None, market_cap=None, fx=N
         if by_group[gid]:
             groups.append({"id": gid, "name": gname, "rows": by_group[gid]})
     return {"columns": order, "ends": {c: ends.get(c) for c in order}, "groups": groups, "missing": missing,
-            "price_dates": {c: day(c) for c in order[:-1]}, "share_ratio": k,
+            "price_dates": {c: day(c) for c in order[:-1]}, "share_ratio": k, "share_drift": drift,
             "counts": {"shown": shown, "total": len(defs())}}
 
 

@@ -81,6 +81,11 @@ STOCK = {
 LIABILITIES = ["Liabilities"]
 EQUITY_INCL_NCI = ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "Equity"]
 NCI = ["MinorityInterest"]
+LIAB_AND_EQUITY = ["LiabilitiesAndStockholdersEquity"]
+TEMP_EQUITY_ALL = ["TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests"]
+TEMP_EQUITY_PARTS = [["TemporaryEquityCarryingAmountAttributableToParent", "TemporaryEquityCarryingAmount"],
+                     ["RedeemableNoncontrollingInterestEquityCarryingAmount",
+                      "RedeemableNoncontrollingInterestEquityCommonCarryingAmount"]]
 DEBT_NONCURRENT = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations", "NoncurrentPortionOfNoncurrentBorrowings",
                    "ConvertibleDebtNoncurrent", "ConvertibleNotesPayableNoncurrent"]      # convertibles only (Snowflake)
 DEBT_CURRENT = ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "DebtCurrent",
@@ -114,6 +119,8 @@ EXTRA_FLOW = {
     "Lease Cost": ["OperatingLeaseCost", "LeaseCost"],
     "Dividends per Share": ["CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid"],
     "EPS Diluted": ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"],
+    "Net Income to Common": ["NetIncomeLossAvailableToCommonStockholdersDiluted",
+                             "NetIncomeLossAvailableToCommonStockholdersBasic"],
 }
 EXTRA_STOCK = {
     "Accounts Payable": ["AccountsPayableCurrent", "AccountsPayableAndAccruedLiabilitiesCurrent"],
@@ -309,6 +316,23 @@ def _labeler(ends, quarterly):
     return lambda e: f"{_d(e):%b %Y}"
 
 
+def _non_equity(lse, liab, eq, nci, fallback):
+    """Everything on the right side of the balance sheet that is not shareholders' equity: liabilities + minority
+    interests + temporary (mezzanine) equity. Taken as the filed 'liabilities and equity' total minus equity, so parts a
+    company tags with its own labels are not lost (StepStone's minority interests, Celsius's convertible preferred) and
+    a minority interest already inside equity is not counted twice. Returns (value, used_total). The filed parts must
+    agree: a negative remainder (other than a negative minority interest) or equity filed with the wrong sign
+    (liabilities - equity = total) keeps the plain sum, so the balance check fails and the values stay blank."""
+    if np.isnan(lse) or np.isnan(liab) or np.isnan(eq):
+        return fallback, False
+    resid = lse - liab - eq
+    flip = eq < 0 and abs(liab - eq - lse) <= 0.005 * abs(lse)
+    neg_nci_ok = not np.isnan(nci) and nci < 0 and abs(resid - nci) <= 0.01 * abs(lse)
+    if flip or not (resid >= -0.0005 * abs(lse) or neg_nci_ok):
+        return fallback, False
+    return liab + resid, resid > 0.005 * abs(lse)
+
+
 def _contiguous(ends):
     run = []
     for e in sorted(ends):
@@ -348,6 +372,12 @@ def _extras(facts, ccy, i, ends, lab):
                 extras["Shares Outstanding"][lab(e)] = float(same[0]["val"])
                 dates[lab(e)] = first
     extras["_shares_date"] = dates
+    # several share classes (Berkshire A/B, Alphabet A/B/C): only then can one statement share be worth several quoted
+    # shares. The SEC's company facts leave out values split by class, so a multi-class company has no plain cover-page
+    # count in its recent filings, while a single-class one files one every quarter (its share ratio is always 1).
+    last = max(str(e)[:10] for e in ends)
+    cutoff = (_d(last) - timedelta(days=400)).isoformat()
+    extras["_multi_class"] = not any(p["end"] >= cutoff for p in cover)
     return extras
 
 
@@ -397,11 +427,12 @@ def bank_from_facts(facts, cik=None, quarterly=False):
     st = {k: _series(facts, t, ccy, "stock") for k, t in BANK_STOCK.items()}
     sh = _series(facts, SHARES, ccy, "flow", additive=False)
     liab, nci = _series(facts, LIABILITIES, ccy, "stock"), _series(facts, NCI, ccy, "stock")
+    lse_s = _series(facts, LIAB_AND_EQUITY, ccy, "stock")
     nii = fl["Net Interest Income"]
     ends = _contiguous(nii)[-N_QUARTERS:] if quarterly else sorted(nii)[-N_YEARS:]
     if not ends:
         return None
-    cols = {}
+    cols, liab_derived, sh_stand_in = {}, [], []
     for e in ends:
         c = {k: _val(fl[k], e) for k in BANK_FLOW}
         if not np.isnan(c["Noninterest Income"]):        # net revenue = net interest income + fees and other income
@@ -411,11 +442,16 @@ def bank_from_facts(facts, cik=None, quarterly=False):
         for k in BANK_STOCK:
             c[k] = _at(st[k], e)
         lv = _at(liab, e)
-        c["Total Liabilities"] = (lv + (0.0 if np.isnan(_at(nci, e)) else _at(nci, e))) if not np.isnan(lv) else \
-            c["Total Assets"] - c["Equity"]
+        nv = _at(nci, e)
+        c["Total Liabilities"] = _non_equity(_at(lse_s, e), lv, c["Equity"], nv, lv + (0.0 if np.isnan(nv) else nv))[0] \
+            if not np.isnan(lv) else c["Total Assets"] - c["Equity"]
+        if np.isnan(lv):
+            liab_derived.append(e)
         c["Shares"] = _val(sh[i], e)
-        if np.isnan(c["Shares"]) and quarterly:
+        if np.isnan(c["Shares"]) and quarterly:      # Q4: the year's average, marked not reported for the metrics
             c["Shares"] = _val(sh[1], e)
+            if not np.isnan(c["Shares"]):
+                sh_stand_in.append(e)
         c["Interest Expense"] = abs(c["Interest Expense"]) if not np.isnan(c["Interest Expense"]) else np.nan
         cols[e] = c
     import bank as B
@@ -438,7 +474,9 @@ def bank_from_facts(facts, cik=None, quarterly=False):
     extras = _extras(facts, ccy, i, out.columns, lab)
     out.columns = [lab(e) for e in out.columns]
     out.attrs.update(notes=notes, filings=filings, currency=ccy, kind="bank", optional=list(B.OPTIONAL), ends=ends_, extras=extras,
-                     source="SEC EDGAR · 10-Q / 10-K filings")
+                     source="SEC EDGAR · 10-Q / 10-K filings", liab_derived=[lab(e) for e in liab_derived])
+    if sh_stand_in:
+        out.attrs["filled"] = {"Shares": [lab(e) for e in sh_stand_in]}
     return out
 
 
@@ -481,9 +519,11 @@ def from_facts(facts, cik=None, quarterly=False):
     stock = {k: _series(facts, tags, ccy, "stock") for k, tags in STOCK.items()}
     invest = _series(facts, INVESTMENTS, ccy, "stock")
     extra = {n: _series(facts, t, ccy, "stock") for n, t in
-             (("liab", LIABILITIES), ("eq_nci", EQUITY_INCL_NCI), ("nci", NCI), ("d_nc", DEBT_NONCURRENT),
+             (("liab", LIABILITIES), ("eq_nci", EQUITY_INCL_NCI), ("nci", NCI), ("lse", LIAB_AND_EQUITY), ("d_nc", DEBT_NONCURRENT),
               ("d_c", DEBT_CURRENT), ("d_tot", DEBT_TOTAL), ("d_s", DEBT_SHORT))}
     parts = [_series(facts, grp, ccy, "stock") for grp in DEBT_PARTS]
+    mezz_all = _series(facts, TEMP_EQUITY_ALL, ccy, "stock")
+    mezz_parts = [_series(facts, grp, ccy, "stock") for grp in TEMP_EQUITY_PARTS]
     carrying = _series(facts, ["DebtInstrumentCarryingAmount"], ccy, "stock")   # cross-check for a mis-tagged total
     debt_from_parts = []
     i = 0 if quarterly else 1
@@ -498,7 +538,7 @@ def from_facts(facts, cik=None, quarterly=False):
     ends = _contiguous(rev)[-N_QUARTERS:] if quarterly else sorted(rev)[-N_YEARS:]
     if not ends:
         return None
-    notes, cols, derived_oi = [], {}, []
+    notes, cols, derived_oi, liab_derived, mezz_used, sh_stand_in = [], {}, [], [], [], []
     for e in ends:
         c = {k: _val(flows[k][i], e) for k in FLOW}
         if np.isnan(c["COGS"]) and not np.isnan(_val(gp[i], e)):                  # cost = revenue - gross profit
@@ -507,10 +547,12 @@ def from_facts(facts, cik=None, quarterly=False):
             c["Operating Income"] = _val(pt[i], e) + (0.0 if np.isnan(c["Interest Expense"]) else abs(c["Interest Expense"]))
             derived_oi.append(e)
         c["Shares"] = _val(sh[i], e)
-        if np.isnan(c["Shares"]) and quarterly:     # Q4: the 10-K gives only the 12-month average, close enough
-            c["Shares"] = _val(sh[1], e)
+        if np.isnan(c["Shares"]) and quarterly:     # Q4: the 10-K gives only the 12-month average: kept for the
+            c["Shares"] = _val(sh[1], e)            # engine's ratios, but marked not reported (metrics show blank)
             if np.isnan(c["Shares"]):
                 c["Shares"] = _at(shares_out, e)
+            if not np.isnan(c["Shares"]):
+                sh_stand_in.append(e)
         for k in STOCK:
             c[k] = _at(stock[k], e)
         x = {n: _at(s, e) for n, s in extra.items()}
@@ -533,10 +575,18 @@ def from_facts(facts, cik=None, quarterly=False):
         c["Total Debt"] = (nz(debt) + nz(x["d_s"])) if not (np.isnan(debt) and np.isnan(x["d_s"])) else np.nan
         # liabilities as the engine needs them: everything that is not shareholders' equity (incl. minority
         # interest), so assets = liabilities + equity holds
+        mz = _at(mezz_all, e)
+        if np.isnan(mz):
+            mp = [v for v in (_at(m, e) for m in mezz_parts) if not np.isnan(v)]
+            mz = float(sum(mp)) if mp else np.nan
         if not np.isnan(x["liab"]):
-            c["Total Liabilities"] = x["liab"] + nz(x["nci"])
+            c["Total Liabilities"], between = _non_equity(x["lse"], x["liab"], c["Equity"], x["nci"],
+                                                          x["liab"] + nz(x["nci"]) + nz(mz))
+            if between:
+                mezz_used.append(e)
         elif not np.isnan(c["Total Assets"]) and not np.isnan(c["Equity"]):
             c["Total Liabilities"] = c["Total Assets"] - c["Equity"]
+            liab_derived.append(e)
         else:
             c["Total Liabilities"] = np.nan
         cols[e] = c
@@ -552,6 +602,10 @@ def from_facts(facts, cik=None, quarterly=False):
     if debt_from_parts:
         notes.append(f"Total debt for {', '.join(lab(e) for e in debt_from_parts)} = notes + loans + secured debt: "
                      "the company tags no long-term-debt total")
+    if mezz_used:
+        notes.append(f"Total liabilities for {', '.join(lab(e) for e in mezz_used)} = the filed 'liabilities and equity' "
+                     "total minus shareholders' equity: they include minority interests and temporary equity (redeemable "
+                     "preferred stock), which sit between liabilities and shareholders' equity")
     if derived_oi:
         notes.append(f"Operating income not reported for {', '.join(lab(e) for e in derived_oi)}: pre-tax income + interest expense used")
     # lines a company simply does not report separately: 0 is the honest value, and the page says so
@@ -624,7 +678,10 @@ def from_facts(facts, cik=None, quarterly=False):
     ends = {lab(e): str(e)[:10] for e in out.columns}
     out.columns = [lab(e) for e in out.columns]
     out.attrs.update(notes=notes, filings=filings, currency=ccy, source="SEC EDGAR · 10-Q / 10-K filings",
-                     investments=inv, ends=ends, soft_zero=soft, extras=extras)
+                     investments=inv, ends=ends, soft_zero=soft, extras=extras,
+                     liab_derived=[lab(e) for e in liab_derived])
+    if sh_stand_in:     # the year's average share count is not the quarter's: not used by the metrics or checks
+        out.attrs["filled"] = {**out.attrs.get("filled", {}), "Shares": [lab(e) for e in sh_stand_in if lab(e) in out.columns]}
     return out          # may still have blanks: the caller fills them (Yahoo) and then calls clean()
 
 
@@ -650,7 +707,7 @@ def clean(out):
             if blank.any() and not blank.all():
                 out.loc[r] = row.ffill().bfill()
                 filled = dict(out.attrs.get("filled", {}))         # the metrics treat these cells as not reported
-                filled[r] = list(row.index[blank])
+                filled[r] = sorted(set(filled.get(r, [])) | set(row.index[blank]))
                 out.attrs["filled"] = filled
                 notes.append(f"{r} not reported for {', '.join(out.columns[blank])}: the nearest period's value is used")
     if out.attrs.get("kind") != "bank":

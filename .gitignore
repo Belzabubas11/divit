@@ -8,3 +8,4 @@ __pycache__/
 **/outputs/
 .claude/
 .vercel/
+audit/latest.json

@@ -26,6 +26,7 @@ import yf_loader                           # noqa: E402
 import sec_loader                          # noqa: E402
 import bank as B                           # noqa: E402
 import metrics as MX                       # noqa: E402
+import checks as CK                        # noqa: E402
 import market_stats                        # noqa: E402
 import fpa as F                            # noqa: E402
 from excel_model import build_workbook     # noqa: E402
@@ -299,10 +300,27 @@ def _fill_shares(df, t, quarterly):
     return df
 
 
+def _checked(t):
+    """Both tables of a ticker after the accounting checks (checks.py): a value that fails one (assets != liabilities
+    + equity, quarters that do not add up to the year, EPS x shares != net income...) is marked unverified, so the
+    metrics and the page show it blank instead of a wrong number. Works the same for every company."""
+    a = cached(("st", t, False), lambda: _from_filings(t, False))
+    try:
+        q = cached(("st", t, True), lambda: _from_filings(t, True))
+    except Exception:
+        q = None
+    n = [0]
+    res = CK.run(a, q, n)
+    return {"annual": CK.apply(a, res, "annual"), "quarterly": CK.apply(q, res, "quarterly"), "results": res, "tests": n[0]}
+
+
 def _statements(source, ticker, file_bytes, filename, quarterly=False):
     if source == "ticker":
         t = ticker.strip().upper()
-        return cached(("st", t, quarterly), lambda: _from_filings(t, quarterly)), t, False
+        df = cached(("chk", t), lambda: _checked(t))["quarterly" if quarterly else "annual"]
+        if df is None:                                # quarterly tables failed to load: show why
+            df = cached(("st", t, quarterly), lambda: _from_filings(t, quarterly))
+        return df, t, False
     if source == "upload":
         if not file_bytes:
             raise ValueError("No file uploaded")
@@ -314,7 +332,9 @@ def _statements(source, ticker, file_bytes, filename, quarterly=False):
 
 
 def _filed_eps(df):
-    return (df.attrs.get("extras") or {}).get("EPS Diluted", {}) or {}
+    """Diluted EPS as filed, without values that failed an accounting check."""
+    bad = set((df.attrs.get("unverified") or {}).get("EPS Diluted", []))
+    return {c: v for c, v in ((df.attrs.get("extras") or {}).get("EPS Diluted", {}) or {}).items() if c not in bad}
 
 
 def _eps_sum(qdf, cols):
@@ -403,8 +423,9 @@ def _analyse(source, ticker, fb, filename, period):
             "filings": df.attrs.get("filings", []) if source == "ticker" else [],
             "investments": df.attrs.get("investments", {}) if source == "ticker" else {},
             # diluted EPS as filed (split-adjusted); the cards fall back to net income / shares only without it
-            "eps": {c: v for c, v in ((df.attrs.get("extras") or {}).get("EPS Diluted", {}) or {}).items()
-                    if c in df.columns} if source == "ticker" else {}}
+            "eps": {c: v for c, v in _filed_eps(df).items() if c in df.columns} if source == "ticker" else {},
+            "unverified": {r: [c for c in cs if c in df.columns]
+                           for r, cs in (df.attrs.get("unverified") or {}).items()} if source == "ticker" else {}}
     is_bank = df.attrs.get("kind") == "bank"
     M = B if is_bank else E                  # banks: their own ratios, flags and narrative (bank.py)
     meta["kind"] = "bank" if is_bank else "company"
@@ -451,7 +472,7 @@ async def statements(source: str = Form("ticker"), ticker: str = Form("GOOGL"), 
     s = res["statements"]
     return {"name": name, "synthetic": synthetic, "years": list(s.columns),
             "period": "quarter" if qoq is not None else "annual", "data_notes": res.get("data_notes", []),
-            "source": res.get("data_source", ""), "filings": res.get("filings", []), "investments": res.get("investments", {}), "eps": res.get("eps", {}), "estimate": res.get("estimate"), "qoq": frame(qoq) if qoq is not None else None,
+            "source": res.get("data_source", ""), "filings": res.get("filings", []), "investments": res.get("investments", {}), "eps": res.get("eps", {}), "unverified": res.get("unverified", {}), "estimate": res.get("estimate"), "qoq": frame(qoq) if qoq is not None else None,
             "statements": frame(s), "ratios": frame(res["ratios"]), "yoy": frame(res["yoy"]),
             "dupont": frame(res["dupont"]), "cagr": {k: num(v) for k, v in res["cagr"].items()},
             "altman_z": {k: num(v) for k, v in res["altman_z"].items()},
@@ -507,6 +528,8 @@ def _metrics(t):
     out["quote_currency"] = quote
     out["price_date"] = str(hist.index[-1].date()) if hist is not None else None
     out["kind"] = annual.attrs.get("kind", "company")
+    c = cached(("chk", t), lambda: _checked(t))
+    out["checks"] = CK.summary(c["results"], c["tests"])
     return out
 
 

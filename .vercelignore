@@ -20,3 +20,7 @@ requirements-dev.txt
 rulebook/*
 !rulebook/metrics.json
 !rulebook/rules.json
+
+# data audit output (tools/audit_filers.py) and CI config
+audit/
+.github/

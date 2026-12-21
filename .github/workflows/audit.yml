@@ -1,0 +1,38 @@
+# Nightly data audit: every SEC filer through the accounting checks (tools/audit_filers.py), grouped by cause.
+# Uses the SEC's bulk company-facts file (one download instead of ~10,000 API calls), as the SEC asks for bulk use:
+# https://www.sec.gov/edgar/sec-api-documentation
+# Needs the repository secret SEC_USER_AGENT ("Name email"). The report is kept as a run artifact for 30 days.
+# GitHub runs scheduled workflows only from the default branch (main).
+name: data-audit
+on:
+  schedule:
+    - cron: "30 6 * * *"        # 06:30 UTC, after the SEC's nightly rebuild
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy
+      - name: Download SEC company facts
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: curl -sSf -A "$SEC_USER_AGENT" -o companyfacts.zip https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip
+      - name: Audit every filer
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python tools/audit_filers.py --bulk companyfacts.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-audit
+          path: |
+            audit/REPORT.md
+            audit/latest.json
+          retention-days: 30
+      - run: cat audit/REPORT.md >> "$GITHUB_STEP_SUMMARY"
