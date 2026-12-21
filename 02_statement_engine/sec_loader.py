@@ -223,8 +223,19 @@ def _currency(facts):
     return max(counts, key=counts.get) if counts else "USD"
 
 
+ANNUAL_FORMS = ("10-K", "20-F", "40-F")
+
+
+def _rank(f, duration):
+    """Which of several facts for the same period to keep: the most recently filed (restatements win), except that a
+    12-month figure comes from an annual report when there is one. A 10-Q covers 3, 6 or 9 months, so a 12-month value
+    in it is a tagging slip (Comfort Systems' Q1 2026 10-Q tags its Q1 2025 revenue with full-year 2025 dates)."""
+    annual = duration and 350 <= _days(f["start"], f["end"]) <= 380
+    return (str(f.get("form", "")).startswith(ANNUAL_FORMS) if annual else True, f.get("filed", ""))
+
+
 def _latest(points, duration):
-    """Keep the most recently filed value per period (restatements win)."""
+    """Keep one value per period (see _rank)."""
     out = {}
     for f in points:
         if f.get("val") is None or ("start" in f) != duration:
@@ -232,7 +243,7 @@ def _latest(points, duration):
         if not str(f.get("form", "")).startswith(STATEMENT_FORMS):   # e.g. a proxy (DEF 14A) quoting it in thousands
             continue
         key = (f["start"], f["end"]) if duration else f["end"]
-        if key not in out or f.get("filed", "") > out[key].get("filed", ""):
+        if key not in out or _rank(f, duration) > _rank(out[key], duration):
             out[key] = f
     return out
 
@@ -249,22 +260,100 @@ def _flows(points, additive=True):
         elif 350 <= n <= 380:
             a[e] = f
     if additive:
+        versions = {}                         # every value filed for a period, oldest filing first
+        for f in sorted((f for f in points if f.get("val") is not None and "start" in f and
+                         str(f.get("form", "")).startswith(STATEMENT_FORMS)), key=lambda f: f.get("filed", "")):
+            vs = versions.setdefault((f["start"], f["end"]), [])
+            if not vs or vs[-1]["val"] != f["val"]:
+                vs.append(f)
         for (s, e), f in sorted(latest.items(), key=lambda kv: _days(*kv[0])):
             if e in q or not 160 <= _days(s, e) <= 380:     # 24-week half years (Costco) are 168 days
                 continue
             for (s2, e2), f2 in latest.items():
                 if s2 == s and 80 <= _days(e2, e) <= 120:
-                    q[e] = {**f, "val": f["val"] - f2["val"], "derived": True}
+                    # both on the same basis: if only the longer period was restated later (Andersons' FY2023 in its
+                    # 2026 10-K), take its original value, the one the shorter period was filed with
+                    long = f
+                    if len(versions.get((s, e), [])) > 1 and len(versions.get((s2, e2), [])) == 1:
+                        long = versions[(s, e)][0]
+                    q[e] = {**long, "val": long["val"] - f2["val"], "derived": True}
                     break
     return q, a
+
+
+_BS_KEYS = {}
+
+
+def _balance_sheets(facts):
+    """{(filing, date)} of the balance sheets in the filings: where the filing reports its balance-sheet total for that date.
+    A 10-Q / 10-K shows a balance sheet only for its own period end and the prior year end; other dated values come
+    from notes and equity tables (MicroStrategy's 2026 10-Qs open their equity table at 31 Dec 2024 restated for the
+    bitcoin fair-value rule: $31.0B vs $18.2B on the balance sheet; Sirius XM's 2025 10-K, goodwill at end-2022 of the
+    merged company)."""
+    k = id(facts)
+    if k not in _BS_KEYS:
+        keys = set()
+        # the bottom line of a balance sheet ('total liabilities and equity') appears nowhere else; total assets can
+        # (ESCO's 2026 10-Q: assets at March 2025 in a note on the business it sold): used only if the first is not tagged
+        for tag in ("LiabilitiesAndStockholdersEquity", "EquityAndLiabilities", "Assets"):
+            for ns in ("us-gaap", "ifrs-full"):
+                for pts in facts.get("facts", {}).get(ns, {}).get(tag, {}).get("units", {}).values():
+                    keys |= {(p.get("accn"), p["end"]) for p in pts if "start" not in p}
+            if keys:
+                break
+        _BS_KEYS.clear()                      # one company at a time: keep the cache small
+        _BS_KEYS[k] = (facts, keys)
+    return _BS_KEYS[k][1]
+
+
+def _split_events(pts):
+    """Stock splits the company itself shows: the same date's share count restated in a later filing by a whole split
+    ratio (Tesla: 1,033M at end-2021 in its filings until July 2022, 3,100M from October 2022 = 3-for-1).
+    -> [(filed date of the first restating filing, ratio)]"""
+    by_end = {}
+    for p in pts:
+        if p.get("val") and "start" not in p and str(p.get("form", "")).startswith(STATEMENT_FORMS):
+            by_end.setdefault(p["end"], []).append(p)
+    events = {}
+    for ps in by_end.values():
+        ps.sort(key=lambda p: p.get("filed", ""))
+        for a, b in zip(ps, ps[1:]):
+            r = b["val"] / a["val"]
+            k = next((float(k) for k in SPLITS if abs(r / k - 1) < 0.005), None) or \
+                next((1.0 / k for k in SPLITS if abs(r * k - 1) < 0.005), None)
+            if k:
+                key = (round(k, 6), b["filed"][:7])           # one event per ratio and month
+                events[key] = min(events.get(key, b["filed"]), b["filed"])
+    return sorted((f, k) for (k, _), f in events.items())
+
+
+def _split_adjust(f, events):
+    """A count filed before a split's restatement and dated before it: on today's basis."""
+    k = 1.0
+    for filed, r in events:
+        if f.get("filed", "") < filed and f["end"] < filed:
+            k *= r
+    return f if k == 1.0 else {**f, "val": f["val"] * k, "split_adj": k}
 
 
 def _series(facts, tags, ccy, kind, additive=True):
     """Merge tags in priority order -> (quarters {end: fact}, years {end: fact}) or instants {end: fact}."""
     if kind == "stock":
+        bs = _balance_sheets(facts)
         out = {}
         for t in tags:
-            for e, f in _latest(_points(facts, t, ccy), False).items():
+            pts = _points(facts, t, ccy)
+            # share counts are the exception: later equity tables restate them for stock splits (Tesla's 2020 count
+            # in its FY2022 10-K, after the 3-for-1 split), which is what the per-share figures need
+            on_bs = [p for p in pts if (p.get("accn"), p["end"]) in bs] if "Shares" not in t else []
+            best = _latest(on_bs, False)
+            for e, f in _latest(pts, False).items():      # dates no balance sheet covers (cover-page counts): as before
+                best.setdefault(e, f)
+            if "Shares" in t:
+                ev = _split_events(pts)
+                if ev:
+                    best = {e: _split_adjust(f, ev) for e, f in best.items()}
+            for e, f in best.items():
                 out.setdefault(e, f)
         return out
     q, a = {}, {}
@@ -512,6 +601,14 @@ def from_facts(facts, cik=None, quarterly=False):
         return bank_from_facts(facts, cik, quarterly)
     ccy = _currency(facts)
     flows = {k: _series(facts, tags, ccy, "flow") for k, tags in FLOW.items()}
+    # revenue from contracts with customers (ASC 606) is only part of revenue when a company also earns trading,
+    # derivative or lease revenue (Andersons 2023: $3.2B of $14.75B): the filed total wins when it is bigger
+    total = _series(facts, ["Revenues"], ccy, "flow")
+    for j in (0, 1):
+        for e, f in total[j].items():
+            cur = flows["Revenue"][j].get(e)
+            if cur is not None and f["val"] > cur["val"] * 1.001:
+                flows["Revenue"][j][e] = f
     gp = _series(facts, GROSS_PROFIT, ccy, "flow")
     pt = _series(facts, PRETAX, ccy, "flow")
     sh = _series(facts, SHARES, ccy, "flow", additive=False)
